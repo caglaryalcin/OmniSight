@@ -485,7 +485,6 @@ async function getDockhandContainersForEnv(instance, env) {
         if (rows.length) return rows;
         fallback = rows;
       } catch {
-        // Try the next query parameter shape.
       }
     }
     return fallback;
@@ -514,7 +513,6 @@ async function getDockhandImages(instance, env = null, refsInUse = new Set()) {
       if (rows.length) return rows;
       fallback = rows;
     } catch {
-      // Try the next known image endpoint shape.
     }
   }
   return fallback;

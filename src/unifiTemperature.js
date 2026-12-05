@@ -35,7 +35,6 @@ function applyUnpollerTemperature(device, system, samples = [], now = Date.now()
   const candidates = samples.flatMap(sample => {
     if (now - sample.at > MAX_SAMPLE_AGE_MS || sample.at > now + 30000) return [];
     const score = (host && sample.ip === host) || (mac && sample.mac === mac) ? 3
-      // Only a console gateway's metric may use its controller URL as identity.
       : host && sample.sourceHost === host && /^(udm|udr|ucg)\b/i.test(sample.type) ? 2
       : name && sample.name.toLowerCase() === name ? 1 : 0;
     return score ? [{ sample, score }] : [];

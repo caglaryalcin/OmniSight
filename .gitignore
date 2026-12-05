@@ -1,13 +1,10 @@
 node_modules/
 
-# runtime config (keep local)
 config.yaml
 
-# persistent state (data/): config, keys, kubeconfig, auth, sessions (keep folder, ignore contents)
 data/*
 !data/.gitkeep
 
-# local/generated UI assets
 public/assets/*
 !public/assets/
 !public/assets/omnisight-logo.svg
@@ -21,7 +18,6 @@ public/assets/*
 *.log
 npm-debug.log*
 
-# release notes belong in GitHub Releases
 RELEASE_NOTES_*.md
 .omnisight-lxc-smoke-*
 

@@ -90,7 +90,6 @@
       'Alert':'Bildirim',
       'Message':'Mesaj',
       'Uptime':'Çalışma süresi',
-      // UniFi controller integration (TR machine-drafted — maintainer polish welcome)
       'Controller URL':'Controller URL’si',
       'Site (optional)':'Site (isteğe bağlı)',
       'Legacy username (optional, WAN quality)':'Legacy kullanıcı adı (isteğe bağlı, WAN kalitesi)',

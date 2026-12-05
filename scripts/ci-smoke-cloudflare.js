@@ -1,5 +1,3 @@
-// Exercise the server's real alert state machine without starting the server or
-// contacting notification providers. Time and delivery completion are controlled.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -113,8 +111,6 @@ const EXPIRED = `${DOMAIN}:expired`;
 async function run() {
   const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 
-  // A legacy aggregate becomes independent row incidents, even when one expiry
-  // is unknown. It must never re-seed a resolved row and swallow a new incident.
   {
     const legacyKey = 'cloudflare-domains-expiring';
     const unknownKey = 'cloudflare:domain:d2:expiring';
@@ -151,7 +147,6 @@ async function run() {
     assert.strictEqual(harness.problems(EXPIRING).length, 1, 'resolving the sibling must not notify the active row again');
   }
 
-  // Disabling one row must not silence its siblings or another resource type.
   {
     const harness = createHarness(source, { disabled: ['cloudflare:zone:z1', 'cloudflare:tunnel:t1', DOMAIN] });
     const checks = [
@@ -172,7 +167,6 @@ async function run() {
     await harness.settleAll();
   }
 
-  // Successful domain deliveries survive later polls, absent/transient data and restart.
   {
     const harness = createHarness(source);
     harness.mature([check(EXPIRING)]);
@@ -200,7 +194,6 @@ async function run() {
     await restarted.settleAll();
   }
 
-  // Expiring and expired are separate incidents; another domain remains independent.
   {
     const harness = createHarness(source);
     const otherDomain = 'cloudflare:domain:d2:expiring';
@@ -219,7 +212,6 @@ async function run() {
     assert.strictEqual(harness.persisted().active[otherDomain], 'critical');
   }
 
-  // Failure is not a completed incident: retry both unsuccessful results and rejected promises.
   for (const rejected of [false, true]) {
     const harness = createHarness(source);
     harness.mature([check(EXPIRING)]);
@@ -233,7 +225,6 @@ async function run() {
     assert.strictEqual(harness.problems(EXPIRING).length, 2, 'successful retry completes the incident');
   }
 
-  // An older delivery cannot revive a recovered incident, even after a new incident begins.
   for (const oldSuccess of [false, true]) {
     const harness = createHarness(source);
     harness.mature([check(EXPIRING)]);
@@ -252,7 +243,6 @@ async function run() {
     assert.strictEqual(harness.problems(EXPIRING).length, 2);
   }
 
-  // Import/reset invalidation protects the replacement state from older provider callbacks.
   {
     const harness = createHarness(source);
     harness.mature([check(EXPIRING)]);

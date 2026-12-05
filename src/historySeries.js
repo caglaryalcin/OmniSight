@@ -1,4 +1,3 @@
-// Pure history retention and compaction policy, independent of disk/worker state.
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HISTORY_POINT_INTERVAL_MS = 15000;
 const HISTORY_ARCHIVE_BUCKET_MS = 5 * 60 * 1000;
@@ -59,8 +58,6 @@ function archiveRepresentative(previous, candidate) {
   return candidate.time >= previous.time ? candidate : previous;
 }
 
-// Keep the most recent day at native resolution. Each older five-minute bucket
-// keeps its worst health sample, or its newest sample when severity is equal.
 function compactHistorySeries(series = [], options = {}) {
   if (!Array.isArray(series) || !series.length) return [];
   const days = normalizeHistoryRetentionDays(options.days);

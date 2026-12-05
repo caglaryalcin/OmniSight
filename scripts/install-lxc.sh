@@ -1,18 +1,4 @@
 #!/usr/bin/env bash
-# OmniSight native installer for Debian/Ubuntu (LXC, VM, or bare metal).
-# Run as root:
-#   bash install-lxc.sh
-#   bash install-lxc.sh --update
-#
-# Environment overrides:
-#   OMNISIGHT_REPO               HTTPS git repository (default: upstream GitHub)
-#   OMNISIGHT_BRANCH             branch to install             (default: main)
-#   OMNISIGHT_DIR                install directory             (default: /opt/omnisight)
-#   OMNISIGHT_PORT               listen port                   (default: 3000)
-#   OMNISIGHT_TOKEN_FILE         optional private-repo token file
-#   OMNISIGHT_TOKEN_USER         token username                (default: oauth2)
-#   OMNISIGHT_TOKEN_FILE_DELETE  delete token file on exit     (default: 0)
-#   NODE_MAJOR                   Node.js major from NodeSource (default: 22)
 set -Eeuo pipefail
 
 REPO="${OMNISIGHT_REPO:-https://github.com/caglaryalcin/OmniSight.git}"

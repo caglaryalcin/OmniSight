@@ -1,26 +1,27 @@
-// CI smoke tests for pure helpers in public/index.html — no browser, no network.
-// Called from ci-smoke.js; also runnable standalone: node scripts/ci-smoke-client.js
-//
-// public/index.html has no build step and no module system, so its helpers can't
-// be require()d. Functions wrapped in `/* ci-extract:begin <name> */ ... :end`
-// markers are lifted out verbatim and evaluated in a bare vm context. A missing
-// marker is a hard failure, so renaming or dropping a block breaks CI loudly
-// rather than silently skipping its tests.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const BLOCKS = ['fmtChartValue', 'localizeOperationalText', 'offlineRatioLabel', 'offlineRatioBadgeClass', 'formatDaysLeft', 'healthcheckPeriodLabel', 'mergeNotifySnapshot', 'ciSidebarTitle', 'ciProjectSelection', 'deviceTemperature'];
+const CI_PROJECT_SELECTION = ["const CI_DETAIL_ALL_PROJECTS =", "document.addEventListener('change',"];
+const BLOCKS = [
+  ['function fmtChartValue(', 'function fmtRate('],
+  ['function localizeOperationalText(', 'function localizeSidebarOperationalText('],
+  ['function offlineRatioLabel(', 'function offlineRatioBadgeClass('],
+  ['function offlineRatioBadgeClass(', 'function hasNum('],
+  ['function formatDaysLeft(', 'function healthcheckDuration('],
+  ['function healthcheckDuration(', 'function boundedPct('],
+  ['function mergeNotifySnapshot(', 'function applyNotifySnapshot('],
+  ['function ciSidebarTitle(', 'function normalizeSnmpPanelProfile('],
+  CI_PROJECT_SELECTION,
+  ['const DEVICE_TEMPERATURE_THRESHOLDS =', 'function tempHistoryKey('],
+];
 
-function extract(source, name) {
-  const begin = `/* ci-extract:begin ${name} */`;
-  const end = `/* ci-extract:end ${name} */`;
-  const from = source.indexOf(begin);
-  const to = source.indexOf(end);
-  assert.ok(from !== -1, `missing ci-extract:begin marker for "${name}" in public/index.html`);
-  assert.ok(to > from, `missing or misordered ci-extract:end marker for "${name}" in public/index.html`);
-  return source.slice(from + begin.length, to);
+function extractBlock(source, [first, next]) {
+  const start = source.indexOf(first);
+  const end = source.indexOf(next, start + first.length);
+  assert.ok(start >= 0 && end > start, 'Could not locate dashboard block starting with ' + first);
+  return source.slice(start, end);
 }
 
 function extractFunction(source, name) {
@@ -445,7 +446,7 @@ async function run() {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   const ctx = {};
   vm.createContext(ctx);
-  vm.runInContext(BLOCKS.map(name => extract(html, name)).join('\n'), ctx);
+  vm.runInContext(BLOCKS.map(block => extractBlock(html, block)).join('\n'), ctx);
   const { fmtChartValue, localizeOperationalText, offlineRatioLabel, offlineRatioBadgeClass, formatDaysLeft, healthcheckPeriodLabel, mergeNotifySnapshot, ciSidebarTitle, ciProjectIdentity, ciProjectOptionLabel, selectedCiDetailProject, setCiDetailProject, temperatureSensorKind, deviceTemperatureSeverity, deviceTemperatureColor } = ctx;
 
   assert.strictEqual(deviceTemperatureSeverity('mikrotik', 57, 'system'), 'normal');
@@ -663,7 +664,7 @@ async function run() {
   assert.ok(html.includes('function activityLineStart(') && html.includes('function activityLineComplete(') && html.includes('function activityLineFail(') && html.includes('function activityLineSetOffline('), 'the activity line must keep explicit lifecycle helpers for refresh and connection state');
   assert.ok(html.includes('id="rbtn"') && html.includes('onclick="doRefresh()"'), 'manual Refresh must remain available without restoring Pause');
 
-  const activityLineBlockStart = html.indexOf('/* ── Activity line ── */');
+  const activityLineBlockStart = html.indexOf('const activityLineSources = new Set();');
   const activityLineBlockEnd = html.indexOf('let faviconTimer = null;', activityLineBlockStart);
   assert.ok(activityLineBlockStart >= 0 && activityLineBlockEnd > activityLineBlockStart, 'the activity-line state block must remain independently testable');
   const activityLineElement = { className:'' };
@@ -921,7 +922,7 @@ async function run() {
     panelOpenState:(key, fallback) => ciPanelOpenOverrides.has(key) ? ciPanelOpenOverrides.get(key) : fallback,
   };
   vm.createContext(ciDetailContext);
-  vm.runInContext(`${extract(html, 'ciProjectSelection')}\n${ciCdDetailSource}`, ciDetailContext);
+  vm.runInContext(`${extractBlock(html, CI_PROJECT_SELECTION)}\n${ciCdDetailSource}`, ciDetailContext);
   const ciSummary = projects => ({
     projects:projects.length,
     up:projects.filter(project => project.online).length,
@@ -1634,7 +1635,6 @@ async function run() {
   assert.strictEqual(offlineRatioBadgeClass(3, 3), 'red');
   assert.strictEqual(offlineRatioBadgeClass(1, 3, 0), 'red');
 
-  // Agrees with the card header: fmtPct(31.95…) renders "32%", so must the tooltip.
   assert.strictEqual(fmtChartValue(31.950000779339398), '32');
   assert.strictEqual(fmtChartValue(51.590000160270634), '51.6');
   assert.strictEqual(fmtChartValue(24.9), '24.9', 'one decimal preserved');
@@ -1642,28 +1642,22 @@ async function run() {
   assert.strictEqual(fmtChartValue(0), '0');
   assert.strictEqual(fmtChartValue(100), '100');
 
-  // No float noise anywhere across the percentage range.
   for (let i = 0; i <= 1000; i++) {
     const out = fmtChartValue(i / 10 + 1e-12);
     assert.ok(/^\d+(\.\d)?$/.test(out), `float noise in "${out}"`);
   }
 
-  // Charts also carry °C, MB/s and ms — no 0-100 clamp (which is why fmtPct
-  // can't be reused here).
   assert.strictEqual(fmtChartValue(1234.56), '1234.6', 'above 100 not clamped');
   assert.strictEqual(fmtChartValue(-3.14), '-3.1', 'negatives not clamped to 0');
 
-  // Small readings keep significance instead of collapsing to "0"...
   assert.strictEqual(fmtChartValue(0.0512), '0.051', 'sub-0.1 keeps 2 significant digits');
   assert.strictEqual(fmtChartValue(0.004), '0.004');
   assert.strictEqual(fmtChartValue(0.1), '0.1', 'boundary uses the one-decimal rule');
 
-  // ...but never at the cost of leaking exponential notation into the tooltip.
   assert.strictEqual(fmtChartValue(1e-12), '0', 'tiny value floors, no exponential');
   assert.strictEqual(fmtChartValue(-1e-9), '0', 'tiny negative floors to 0, not -0');
   assert.strictEqual(fmtChartValue(0.0009), '0');
 
-  // Gaps in a series must read as gaps, not as zeroes.
   for (const bad of [null, undefined, '', NaN, Infinity, 'abc', {}]) {
     assert.strictEqual(fmtChartValue(bad), '--', `non-numeric ${String(bad)} -> --`);
   }

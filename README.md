@@ -620,3 +620,5 @@ The official OmniSight logo is available as a transparent [SVG](public/assets/om
 ## License
 
 [GNU General Public License v2.0 only](LICENSE)
+
+caglaryalcin wrote the LXC scripts in [deploy/community-scripts](deploy/community-scripts). Copyright (c) 2026 community-scripts ORG. [MIT license](https://github.com/community-scripts/ProxmoxVED/raw/main/LICENSE) · [Source](https://github.com/caglaryalcin/OmniSight)

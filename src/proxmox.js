@@ -79,8 +79,6 @@ function normalizeGuestFsInfo(raw) {
   const windowsRoot = candidates.find(row => /^c:[\\/]*$/i.test(row.mountpoint))
     || candidates.find(row => isWindowsRootMount(row.mountpoint));
   const unixRoot = candidates.find(row => row.mountpoint === '/');
-  // Appliance guests such as HAOS expose a tiny read-only root plus a much larger
-  // persistent data filesystem. In that case the data filesystem is the useful metric.
   const unixRootIsTiny = unixRoot
     && unixRoot.totalBytes < 2 * 1024 ** 3
     && largest.totalBytes >= unixRoot.totalBytes * 4;

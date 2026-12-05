@@ -1,6 +1,3 @@
-// Exercise the real UGREEN settings renderer and collector without a browser.
-// The minimal DOM below handles form values and visibility only; it is not UI
-// acceptance testing and makes no requests to a NAS.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');

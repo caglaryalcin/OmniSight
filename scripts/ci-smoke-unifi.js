@@ -1,5 +1,3 @@
-// CI smoke tests for src/unifi.js — fixture mock server, no network, no config.
-// Called from ci-smoke.js; also runnable standalone: node scripts/ci-smoke-unifi.js
 const http = require('http');
 const assert = require('assert');
 
@@ -7,8 +5,6 @@ const { getAllUnifiData, _resetRuntime } = require('../src/unifi');
 const { buildUnifiTopology } = require('../src/unifiTopology');
 const { cancelHistorySaves } = require('../src/historyStore');
 
-// The collector schedules debounced history persistence; in a smoke run that
-// would flush fixture data into data/unifi-history.yaml. Cancel after each use.
 function discardFixtureHistory() {
   cancelHistorySaves('unifi-history');
 }
@@ -34,13 +30,6 @@ const DETAILS = {
 };
 const HEALTH = { data: [{ subsystem: 'www', status: 'ok', latency: 11, drops: 0 }, { subsystem: 'wan', status: 'ok' }] };
 
-// Configurable fixture controller. opts:
-//   selfHosted   — 404 the /proxy prefix so the /v1 fallback is exercised
-//   pageLimit    — clamp device pages to this size (default 2 => multi-page)
-//   truncate     — return fewer devices than totalCount claims (partial list)
-//   health401Once— first stat/health per login is 401 (relogin path)
-//   loginFails   — every legacy login is 500 (3-strike degrade)
-//   devices429At — Nth device-list request answers 429 (cooldown path)
 function fixtureServer(opts = {}) {
   const counters = { deviceLists: 0, deviceDetails: 0, logins: 0, health: 0 };
   let healthCallsThisLogin = 0;
@@ -119,7 +108,6 @@ function cfg(url, extra = {}) {
 const LEGACY = { legacy: { username: 'ro', password: 'pw' } };
 
 async function run() {
-  // 1) Happy path (UniFi OS prefix, multi-page pagination, legacy WAN quality)
   {
     _resetRuntime();
     const f = await fixtureServer();
@@ -159,7 +147,6 @@ async function run() {
     await f.close();
   }
 
-  // 2) Self-hosted base-path fallback; legacy unconfigured degrades gracefully
   {
     _resetRuntime();
     const f = await fixtureServer({ selfHosted: true });
@@ -173,7 +160,6 @@ async function run() {
     await f.close();
   }
 
-  // 3) Legacy 401 -> single re-login -> quality ok
   {
     _resetRuntime();
     const f = await fixtureServer({ health401Once: true });
@@ -183,7 +169,6 @@ async function run() {
     await f.close();
   }
 
-  // 4) Legacy 3-strike degrade: platform stays up, WAN quality marked failing
   {
     _resetRuntime();
     const f = await fixtureServer({ loginFails: true });
@@ -197,10 +182,8 @@ async function run() {
     await f.close();
   }
 
-  // 5) 429 cooldown: last-good served stale, controller skipped for the window
   {
     _resetRuntime();
-    // First cycle walks 2 pages (requests 1-2); request 3 is cycle two's first page.
     const f = await fixtureServer({ devices429At: 3 });
     const conf = cfg(f.url);
     const first = await getAllUnifiData(conf);
@@ -215,7 +198,6 @@ async function run() {
     await f.close();
   }
 
-  // 6) Partial pagination: totalCount mismatch -> devicesComplete=false (no prune signal)
   {
     _resetRuntime();
     const f = await fixtureServer({ truncate: true });
@@ -227,8 +209,6 @@ async function run() {
     await f.close();
   }
 
-  // 6b) Multi-site: two instances, same controller URL, different sites —
-  // runtime state must not be shared (site-2 must not inherit site-1's siteId)
   {
     _resetRuntime();
     const f = await fixtureServer({ twoSites: true });
@@ -244,8 +224,6 @@ async function run() {
     await f.close();
   }
 
-  // 6c) Gateway in a transitional state (UniFi reprovision/firmware window):
-  // WAN must be 'unknown', never 'down' — no phantom outage, no down-edge
   {
     _resetRuntime();
     const f = await fixtureServer({ gatewayUpdating: true });
@@ -259,7 +237,6 @@ async function run() {
     await f.close();
   }
 
-  // 7) No config / disabled: clean no-op
   {
     _resetRuntime();
     const out = await getAllUnifiData({});
@@ -267,7 +244,6 @@ async function run() {
     assert.deepStrictEqual(out.instances, [], 'noconfig: no instances');
   }
 
-  // 8) Unreachable controller: error state, no throw
   {
     _resetRuntime();
     const out = await getAllUnifiData(cfg('http://127.0.0.1:1'));

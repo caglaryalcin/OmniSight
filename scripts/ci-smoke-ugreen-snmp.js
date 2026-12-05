@@ -1,5 +1,3 @@
-// Vendor-neutral UGREEN SNMP coverage. Real packets stay on loopback; no NAS,
-// config changes, persisted history or external services are required.
 const assert = require('assert');
 const dgram = require('dgram');
 const snmp = require('net-snmp');

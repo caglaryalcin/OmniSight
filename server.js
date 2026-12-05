@@ -166,9 +166,6 @@ const UI_PREFS_PATH = path.join(DATA_DIR, 'ui-preferences.yaml');
 const TOPOLOGY_PATH = path.join(DATA_DIR, 'topology.yaml');
 const CONFIG_BACKUP_DIR = path.join(DATA_DIR, 'config-backups');
 const FULL_BACKUP_MAX_BYTES = 50 * ONE_MB;
-// Full exports are base64 encoded and can be ~35% larger than the source data.
-// Keep their short-lived working files off the persistent data volume so a
-// small PVC can still be exported when it is more than roughly half full.
 const FULL_BACKUP_EXPORT_TMP_DIR = path.join(os.tmpdir(), 'omnisight-backup-exports');
 const FULL_BACKUP_SKIP = new Set(['sessions.yaml', 'password-resets.yaml', 'runtime-snapshot.json', '.backup-exports']);
 
@@ -2290,9 +2287,6 @@ function loadUiPreferenceStore(fallback = {}) {
 function scopedUiPreferences(store = {}, key = '') {
   const userUi = key ? store.users?.[key] : null;
   const globalUi = { ...(store.global || {}) };
-  // Hidden dashboard platforms are a personal choice. Legacy sidecars stored
-  // them globally, which made an old user's choice reappear for every signed-in
-  // user after a restart or rollout until that user saved their own override.
   if (key) delete globalUi.dashboardHiddenPlatforms;
   return cleanUiPreferences({
     ...globalUi,
@@ -3158,8 +3152,6 @@ function assignStatic(base) {
   base.appearance = {
     dashboardSidePanel: config.appearance?.dashboardSidePanel !== false,
   };
-  // UI preferences are request-scoped and must never enter the shared runtime
-  // cache. Response endpoints attach the current user's preferences instead.
   delete base.ui;
   base.icons = {
     proxmox: publicIconValue(config.proxmox?.icon), vmware: publicIconValue(config.vmware?.icon), linux: publicIconValue(config.linux?.icon), windows: publicIconValue(config.windows?.icon), kubernetes: publicIconValue(config.kubernetes?.icon),
@@ -4464,10 +4456,6 @@ function extractChecks(data) {
       add('k8s:' + p.namespace + '/' + p.name, ok, 'Pod ' + p.namespace + '/' + p.name, detail || p.phase);
     });
   }
-  // UniFi controller knowledge (design 5A): while a device is in a transitional
-  // state (updating/adopting/…), suppress its SNMP down-alert — the reboot is
-  // expected. SNMP remains the pager for real outages (it detects faster than
-  // the controller's heartbeat timeout).
   const unifiTransitionalHosts = new Set();
   const unifiCoveredHosts = new Set();
   (data.unifi?.instances || []).forEach(i => (i.devices || []).forEach(d => {
@@ -4558,7 +4546,6 @@ function extractChecks(data) {
   if (uf && Array.isArray(uf.instances)) uf.instances.forEach(i => {
     if (i._connecting) return;
     const nm = i.name || i.url || 'UniFi';
-    // stale (429 cooldown) is not an outage — last-good data is being served
     add('unifi:' + nm, !!i.online || !!i.stale, 'UniFi controller ' + nm, i.error || 'unreachable');
     if (!i.online) return;
     if (i.wan) add('unifi-wan:' + nm, i.wan.state !== 'down', 'UniFi WAN ' + nm, 'WAN down');
@@ -4566,8 +4553,6 @@ function extractChecks(data) {
     if (i.wan && i.wan.latencyMs != null && Number.isFinite(latTh) && latTh > 0) {
       add('unifi-wan-latency:' + nm, i.wan.latencyMs <= latTh, 'UniFi WAN latency ' + nm, `${i.wan.latencyMs}ms > ${latTh}ms`);
     }
-    // Design 5A: controller OFFLINE pages only for devices without SNMP
-    // coverage — for covered devices SNMP is the (faster) pager.
     (i.devices || []).forEach(d => {
       const covered = [d.ip, ...(d.aliases || []), d.name && String(d.name).toLowerCase(), d.mac].filter(Boolean)
         .some(k => snmpHostSet.has(k));
@@ -4989,8 +4974,6 @@ function runAlertChecks(data) {
     if (c.ok) {
       alertPendingSeverity.delete(key);
       if (activeSeverity && volatile) {
-        // A small dip below the warning threshold must not close the incident.
-        // Unclassified/anomaly-only checks have no absolute threshold margin.
         const warning = Number(c.thresholds?.warning);
         if (Number.isFinite(warning) && c.value > warning - Math.min(5, warning * 0.1)) {
           alertRecoverySince.delete(key);
@@ -5787,7 +5770,6 @@ function flushRuntimeSnapshotSave() {
     runtimeSnapshotSaveTimer = null;
     runtimeSnapshotSaveDue = 0;
   }
-  // On shutdown the live cache can be newer than a previously scheduled snapshot.
   writeRuntimeSnapshotNow(cache.data || runtimeSnapshotPending);
   runtimeSnapshotPending = null;
 }
@@ -6498,10 +6480,6 @@ app.post('/api/logout', (req, res) => {
 app.get('/api/auth-status', (req, res) => {
   const required = authConfigured();
   const session = required ? validSession(req) : null;
-  // Only expose an identity to an authenticated caller. Without a valid
-  // session this endpoint is public (authPublicPaths), so falling back to the
-  // first user in users.yaml leaked that user's name/role/2FA state to any
-  // unauthenticated client on the LAN.
   const auth = session ? (req._authUser || findAuthUser(session.session?.username)) : null;
   res.json({
     required,
@@ -7857,8 +7835,6 @@ function preservePlatformsOnPartialConfig(incoming = {}, existing = {}) {
   return incoming;
 }
 
-// Settings "Test connection" for UniFi controllers. Masked secret fields
-// ('__set__') fall back to the stored (decrypted) values for the same URL.
 app.post('/api/unifi/test', async (req, res) => {
   try {
     const input = req.body || {};
@@ -7977,8 +7953,6 @@ app.post('/api/config', async (req, res) => {
     }
     preservePlatformsOnPartialConfig(incoming, existing);
 
-    // Settings expands inherited UGREEN options into individual cards. Resolve
-    // masked row secrets against the effective previous options as well.
     if (incoming.ugreen && existing.ugreen) {
       existing.ugreen = { ...existing.ugreen, instances: ugreenConfigInstances(existing.ugreen) };
     }
@@ -9607,8 +9581,6 @@ function buildPublicSummary(data) {
       out.push({ id, title: titles[id], status: !rows.length && connecting ? 'connecting' : up === rows.length && !connecting ? 'ok' : up > 0 ? 'warn' : 'down', meta: !rows.length && connecting ? 'connecting...' : `${up}/${rows.length} up${connecting ? ` · ${connecting} connecting` : ''}` });
     }
   }
-  // UniFi controller platform — merges into the SNMP-derived 'unifi' row when
-  // both exist (one UniFi section everywhere; badge precedence per design).
   const ufp = data.unifi;
   if (ufp && Array.isArray(ufp.instances) && ufp.instances.length) {
     const insts = ufp.instances;

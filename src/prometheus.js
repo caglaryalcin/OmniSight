@@ -90,12 +90,9 @@ async function getPrometheusInstance(config = {}, idx = 0, collectUnifiTemperatu
     let unifiTemperatures = [];
     if (collectUnifiTemperatures) {
       try {
-        // A range selector keeps the original scrape timestamp, rather than
-        // presenting an old sample with an instant query's evaluation time.
         const query = encodeURIComponent('unpoller_device_temperature_celsius[2m]');
         unifiTemperatures = normalizeUnpollerTemperatures(await httpGetJson(joinUrl(source.url, `/api/v1/query?query=${query}`), source));
       } catch {
-        // Optional sensor data must not affect target health or connectivity.
       }
     }
     return { online: true, name: source.name, url: source.url, summary, targets, unifiTemperatures };

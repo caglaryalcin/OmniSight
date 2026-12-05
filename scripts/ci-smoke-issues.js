@@ -151,7 +151,6 @@ async function testQnapVolumeUsage() {
     const { getAllQnapData } = require('../src/qnap');
     const url = `http://127.0.0.1:${server.address().port}`;
     const cases = [
-      // Issue #29 supplies these capacities; category nesting is a synthetic fixture.
       { name: 'issue #29 nested category', total_size: 3917790765056, free_size: 2569561358336, categoryUsed: 8491008, expectedUsed: 1348229406720, expectedPercent: 34.4 },
       { name: 'conflicting explicit usage', total_size: 1000, free_size: 250, used_size: 10, expectedUsed: 750, expectedPercent: 75 },
       { name: 'explicit usage without free capacity', total_size: 1000, used_size: 400, expectedUsed: 400, expectedPercent: 40 },
@@ -711,7 +710,6 @@ async function testConfigExportPassword() {
     source.slice(routeStart, routeEnd),
   ].join('\n'), {
     app, crypto, Buffer,
-    // js-yaml requires plain objects from its own VM realm.
     yaml: { dump: (doc, options) => yaml.dump(JSON.parse(JSON.stringify(doc)), options) },
     require: name => { assert.strictEqual(name, './package.json'); return { version: '1.0.0' }; },
     fs: {
@@ -1118,7 +1116,6 @@ function testStaticRegressions() {
   const windowsDownloadLines = [];
   for (const [name, source] of Object.entries({ Settings: settings, Server: server, README: readme })) {
     const lines = source.split(/\r?\n/).filter(line => /\biwr\b/.test(line));
-    // README examples are optional; both runtime command generators must stay covered.
     if (name !== 'README') assert.ok(lines.length >= 2, `${name} must include Windows installation and uninstall/migration commands`);
     windowsDownloadLines.push(...lines);
   }
@@ -1461,7 +1458,7 @@ function testStaticRegressions() {
   assert.ok(dockerNav.indexOf('data-target="kubernetes"') >= 0 && dockerNav.indexOf('data-target="kubernetes"') < dockerNav.indexOf('data-target="docker"'), 'Kubernetes must be the first item in the Docker settings group');
   assert.ok(!settings.includes('data-nav-parent="infra" data-target="kubernetes"'), 'Kubernetes must not remain in the Infrastructure settings group');
   const statusPageStart = settings.indexOf('<div class="card" data-settings-section="statuspage">');
-  const statusPageEnd = settings.indexOf('<!-- Proxmox -->', statusPageStart);
+  const statusPageEnd = settings.indexOf('<div class="card" data-settings-section="proxmox">', statusPageStart);
   const statusPageSettings = settings.slice(statusPageStart, statusPageEnd);
   const alertsStart = settings.indexOf('<div class="card" data-settings-section="alerts">');
   const alertsEnd = settings.indexOf('</main>', alertsStart);
@@ -1544,8 +1541,6 @@ function testStaticRegressions() {
     const encodedQuery = Buffer.from(windowsQuery, 'utf16le').toString('base64');
     const parserProbe = `$command = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${encodedQuery}')); $tokens = $null; $errors = $null; [void][System.Management.Automation.Language.Parser]::ParseInput($command, [ref]$tokens, [ref]$errors); if ($errors.Count) { $errors | ForEach-Object { Write-Error $_.Message }; exit 1 }`;
     execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', parserProbe], { stdio: 'pipe' });
-    // Shadow host access in this child session: a smoke test must never read
-    // the developer's real agent credentials or contact its monitoring server.
     const diagnosticCases = [
       { service: 'Running', agentId: 'M4A1-cc94c7b9', ping: '@{report=@{known=$true;fresh=$true}}', expected: 'HEALTHY' },
       { service: 'Stopped', agentId: 'M4A1-cc94c7b9', ping: "throw 'must not contact server'", expected: 'REPAIR_WINDOWS_AGENT' },
@@ -1668,8 +1663,8 @@ function testStaticRegressions() {
   assert.ok(settings.includes("(opts.fast ? '&wait=0' : '')"), 'top-level toggle saves must return before platform collection completes');
   assert.ok(settings.includes("cfgPayload.publicStatus = opts.enabled === true;"), 'status page toggle must persist its disabled state');
   const cloudflareSettingsSection = settings.slice(
-    settings.indexOf('<!-- Cloudflare -->'),
-    settings.indexOf('<!-- GitHub/GitLab CI -->'),
+    settings.indexOf('<div class="card" data-settings-section="cloudflare">'),
+    settings.indexOf('<div class="card" data-settings-section="cicd">'),
   );
   for (const [url, label] of [
     ['https://dash.cloudflare.com/profile/api-tokens', 'Cloudflare API token'],
@@ -1708,8 +1703,8 @@ function testStaticRegressions() {
     'Cloudflare token permissions must render as a safe numbered list',
   );
   const cicdSettingsSection = settings.slice(
-    settings.indexOf('<!-- GitHub/GitLab CI -->'),
-    settings.indexOf('<!-- Veeam -->'),
+    settings.indexOf('<div class="card" data-settings-section="cicd">'),
+    settings.indexOf('<div class="card" data-settings-section="veeam">'),
   );
   assert.ok(
     cicdSettingsSection.includes('id="cicd-list"')

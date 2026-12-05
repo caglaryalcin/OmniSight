@@ -129,7 +129,6 @@ header{
 .menu-profile-main strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:124px}
 .menu-profile-main span{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:124px}
 
-/* Layout */
 .layout{display:flex;height:calc(100vh - 88px)}
 body.os-resizing{cursor:col-resize;user-select:none}
 .appfoot{height:28px;display:flex;align-items:center;gap:14px;padding:0 16px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);background:rgba(24,26,27,.82);backdrop-filter:blur(14px)}
@@ -145,7 +144,6 @@ body.os-resizing{cursor:col-resize;user-select:none}
 body.os-resizing #detail .embed-frame{pointer-events:none}
 #embed-cache-bin{position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;overflow:hidden;visibility:hidden;pointer-events:none}
 
-/* Sidebar cards */
 .sb-card{margin:10px 8px 0;border-radius:var(--radius);border:1px solid var(--border);cursor:pointer;
   background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.2);
   transition:background .15s,border-color .15s,transform .15s,box-shadow .15s;overflow:hidden;animation:cardin .25s ease}
@@ -164,7 +162,6 @@ body.os-resizing #detail .embed-frame{pointer-events:none}
 .sb-meta-part{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb-summary{border-top:1px solid var(--border);overflow:hidden;background:rgba(0,0,0,.12)}
 
-/* Detail header */
 .det-hdr{
   display:flex;align-items:center;gap:12px;
   padding:16px 22px;background:rgba(24,26,27,.85);backdrop-filter:blur(14px);
@@ -182,7 +179,6 @@ body.os-resizing #detail .embed-frame{pointer-events:none}
 .det-platform-summary .sb-csum-lbl{font-size:clamp(8px,.65vw,10px);line-height:1;margin:0;letter-spacing:.04em;white-space:nowrap}
 .det-body{padding:0 0 24px}
 
-/* Monitor rows */
 .mon-row{
   display:flex;align-items:center;gap:10px;
   padding:11px 16px;border-bottom:1px solid var(--border);
@@ -1427,8 +1423,6 @@ const DASHBOARD_HIDDEN_DIRTY_KEY = scopedUserStorageKey('os_dashboard_hidden_pla
 function readScopedDashboardHiddenPlatforms(){
   try {
     const stored = JSON.parse(localStorage.getItem(DASHBOARD_HIDDEN_KEY) || '[]');
-    // Unscoped legacy state cannot be attributed safely to the current account.
-    // Drop both directions and wait for the request-scoped server preference.
     localStorage.removeItem(DASHBOARD_HIDDEN_LEGACY_KEY);
     localStorage.removeItem(DASHBOARD_HIDDEN_CLEARED_LEGACY_KEY);
     return Array.isArray(stored) ? stored : [];
@@ -1555,7 +1549,6 @@ let notifyRevision = 0;
 let notifyMutationSeq = 0;
 const pendingNotifyEnabled = new Map();
 const pendingNotifyTopics = new Map();
-/* ci-extract:begin mergeNotifySnapshot */
 function mergeNotifySnapshot(disabled, topics, revision, currentRevision = 0, pendingEnabled = new Map(), pendingTopics = new Map()) {
   const parsedRevision = Number(revision);
   const incomingRevision = Number.isFinite(parsedRevision) && parsedRevision >= 0 ? parsedRevision : 0;
@@ -1574,7 +1567,6 @@ function mergeNotifySnapshot(disabled, topics, revision, currentRevision = 0, pe
   });
   return { off, topics:topicMap, revision:incomingRevision };
 }
-/* ci-extract:end mergeNotifySnapshot */
 function applyNotifySnapshot(disabled, topics, revision) {
   const merged = mergeNotifySnapshot(disabled, topics, revision, notifyRevision, pendingNotifyEnabled, pendingNotifyTopics);
   if(!merged) return false;
@@ -1617,7 +1609,6 @@ function updatedTextLabel(timestamp, lang = currentLang()) {
   if (key === 'bg') return `Обновено ${time}`;
   return `Updated ${time}`;
 }
-/* ci-extract:begin localizeOperationalText */
 function localizeOperationalText(text, lang = 'en', translateText = null) {
   const raw = String(text ?? '');
   const key = String(lang || 'en').trim().toLowerCase().split(/[._-]/)[0] || 'en';
@@ -1767,7 +1758,6 @@ function localizeOperationalText(text, lang = 'en', translateText = null) {
   ];
   return replacements.reduce((value, [pattern, replacement]) => value.replace(pattern, replacement), direct);
 }
-/* ci-extract:end localizeOperationalText */
 function localizeSidebarOperationalText(lang = currentLang()) {
   const selectors = [
     '#sidebar .sb-meta',
@@ -2012,9 +2002,6 @@ function drawTimeSelect(id, currentLimit) {
     <div class="os-sel-menu">${optsHtml}</div>
   </div>`;
 }
-// Standard per-chart view-window header. Every panel that renders histChart
-// rows emits this once at the top of its chart block; lim defaults to the
-// same key so the dropdown can never disagree with the charts it drives.
 function chartHeader(key, lim = historyLimitFor(key)) {
   return `<div style="display:flex; justify-content:flex-end; margin-bottom:4px;">${drawTimeSelect(key, lim)}</div>`;
 }
@@ -2586,10 +2573,6 @@ function applyServerUiPreferences(data = {}){
   if(!data.ui || typeof data.ui !== 'object' || Array.isArray(data.ui)) return;
   const ui = data.ui;
   const signature = uiPreferencesSignature(ui);
-  // Hydrate once per page load. Later status/summary responses can have been
-  // started before the user's last drag-and-drop save; accepting them would
-  // intermittently restore an older card order. Fresh server preferences are
-  // picked up on the next page load, while this page remains user-controlled.
   if(uiPrefsReady) return;
   let resaveAfterHydration = false;
   uiPrefsHydrating = true;
@@ -2706,7 +2689,6 @@ function applyServerUiPreferences(data = {}){
 
 let activePanel = null;
 
-/* ci-extract:begin ciProjectSelection */
 const CI_DETAIL_ALL_PROJECTS = '__all__';
 let ciDetailProjectSelection = '';
 
@@ -2786,7 +2768,6 @@ function setCiDetailProject(value){
   ciDetailProjectSelection = String(value || '');
   return ciDetailProjectSelection;
 }
-/* ci-extract:end ciProjectSelection */
 
 document.addEventListener('change', event => {
   const select = event.target?.closest?.('.cicd-project-select');
@@ -2804,7 +2785,6 @@ const CONFIGURED_CACHE_KEY = 'os_configured_ids_v1';
 function platformTitle(id, title){
   return String(title || id || '');
 }
-/* ci-extract:begin ciSidebarTitle */
 function ciSidebarTitle(...sources){
   const providers = new Set();
   sources.forEach(source => {
@@ -2831,7 +2811,6 @@ function ciSidebarTitle(...sources){
   if(providers.size !== 1) return 'GitHub/GitLab CI';
   return providers.has('gitlab') ? 'GitLab' : 'GitHub';
 }
-/* ci-extract:end ciSidebarTitle */
 function normalizeSnmpPanelProfile(profile){
   const p = String(profile || '').trim().toLowerCase();
   return SNMP_BRAND_PANEL_IDS.includes(p) ? p : 'snmp';
@@ -2897,10 +2876,7 @@ function tempColor(v){ return v>=60?'var(--red)':v>=50?'var(--yellow)':'var(--gr
 function tempHex(v){ return v>=60?'#F87171':v>=50?'#FBBF24':'#34D399' }
 function pveTempColor(v){ return v>=60?'var(--red)':'var(--yellow)' }
 function pveTempHex(v){ return v>=60?'#F87171':'#FBBF24' }
-/* ci-extract:begin deviceTemperature */
 const DEVICE_TEMPERATURE_THRESHOLDS = Object.freeze({
-  // Values follow the manufacturers' published fan/protection thresholds.
-  // Synology publishes a model-aware thermal state instead of one universal °C limit.
   mikrotik: Object.freeze({ cpu:[58,65], system:[58,65], default:[58,65] }),
   unifi: Object.freeze({ cpu:[70,85], system:[70,85], hdd:[70,85], ssd:[70,85], default:[70,85] }),
   qnap: Object.freeze({ cpu:[65,75], system:[50,60], hdd:[45,52], ssd:[45,52], default:[50,60] }),
@@ -2937,14 +2913,12 @@ function deviceTemperatureHex(profile, value, kind = 'system', thermalStatus = n
   const severity = deviceTemperatureSeverity(profile, value, kind, thermalStatus);
   return severity === 'hot' ? '#F87171' : severity === 'warm' ? '#FBBF24' : severity === 'normal' ? '#34D399' : '#94A3B8';
 }
-/* ci-extract:end deviceTemperature */
 function tempHistoryKey(label){
   const clean = String(label || 'temperature').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   return `temp_${clean || 'temperature'}`;
 }
 function dc(ok){ return ok?'md-green':'md-red' }
 function bdg(cls,txt){ return `<span class="badge bg-${cls}">${txt}</span>` }
-/* ci-extract:begin offlineRatioLabel */
 function offlineRatioLabel(offline, total, online){
   const offlineCount = Math.max(0, Math.floor(Number(offline) || 0));
   const totalCount = Math.max(offlineCount, Math.floor(Number(total) || 0));
@@ -2953,8 +2927,6 @@ function offlineRatioLabel(offline, total, online){
     : Math.max(0, Math.min(totalCount, Math.floor(Number(online) || 0)));
   return totalCount > 1 ? `${onlineCount}/${totalCount} Online` : 'Offline';
 }
-/* ci-extract:end offlineRatioLabel */
-/* ci-extract:begin offlineRatioBadgeClass */
 function offlineRatioBadgeClass(offline, total, online){
   const offlineCount = Math.max(0, Math.floor(Number(offline) || 0));
   const totalCount = Math.max(offlineCount, Math.floor(Number(total) || 0));
@@ -2963,9 +2935,7 @@ function offlineRatioBadgeClass(offline, total, online){
     : Math.max(0, Math.min(totalCount, Math.floor(Number(online) || 0)));
   return totalCount > 0 && onlineCount === 0 ? 'red' : 'yellow';
 }
-/* ci-extract:end offlineRatioBadgeClass */
 function hasNum(v){ return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)); }
-/* ci-extract:begin formatDaysLeft */
 function formatDaysLeft(value){
   if(value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return 'unknown';
   let remaining = Math.max(0, Math.floor(Number(value)));
@@ -2979,8 +2949,6 @@ function formatDaysLeft(value){
   if(days || !parts.length) parts.push(`${days}${days === 1 ? 'day' : 'days'}`);
   return `${parts.join(' ')} left`;
 }
-/* ci-extract:end formatDaysLeft */
-/* ci-extract:begin healthcheckPeriodLabel */
 function healthcheckDuration(sec){
   if(sec === null || sec === undefined || sec === '' || !Number.isFinite(Number(sec))) return '—';
   const value = Number(sec);
@@ -3012,7 +2980,6 @@ function healthcheckPeriodLabel(check = {}){
   }
   return String(check.schedule || '').trim() ? healthcheckCronPeriod(check.schedule) : '—';
 }
-/* ci-extract:end healthcheckPeriodLabel */
 function boundedPct(v){
   if(!hasNum(v)) return null;
   return Math.max(0, Math.min(100, Math.round(Number(v) * 10) / 10));
@@ -3048,26 +3015,14 @@ function capacityGaugeCard(title, percent, usedBytes, totalBytes, options = {}){
     </div>
   </section>`;
 }
-/* ci-extract:begin fmtChartValue */
-// Chart tooltips follow the card-header rounding rule (see fmtPct): one decimal
-// at most, trailing .0 dropped, so a header reading "32%" and its tooltip never
-// disagree. fmtPct itself can't be reused: it clamps to 0-100, and these charts
-// also carry °C, MB/s and ms. Collectors can emit float-noisy values (a pool
-// reporting 31.950000779339398) — data-pts keeps them raw; only display rounds.
 function fmtChartValue(v){
   const n = Number(v);
   if(v === null || v === undefined || v === '' || !Number.isFinite(n)) return '--';
-  // Sub-0.1 readings (idle bandwidth, sub-ms latency) collapse to "0" at one
-  // decimal, which reads as "nothing happening"; keep two significant digits.
-  // Below 0.001 that stops being worth a tooltip and JS starts stringifying in
-  // exponential notation ("1e-12"), so floor it at a plain zero.
   if(n !== 0 && Math.abs(n) < 0.1){
     return Math.abs(n) < 0.001 ? '0' : String(Number(n.toPrecision(2)));
   }
-  // Integer/10 always stringifies shortest-round-trip: no 2.9000000000000004.
   return String(Math.round(n * 10) / 10);
 }
-/* ci-extract:end fmtChartValue */
 function fmtRate(v){ return hasNum(v) ? `${fmtBytes(Number(v))}/s` : ''; }
 function metricRateSum(o, readKey, writeKey) {
   if (!o) return null;
@@ -3759,7 +3714,6 @@ function toggleHC(){
   if(chev) chev.classList.toggle('open', !!hcOpen.checks);
 }
 
-/* ── Proxmox ── */
 function miniSparkline(data, key, current, colorFn = bchex, maxScale = 100, unit = '%', label = 'Usage', opts = {}) {
   const areaChart = opts?.areaChart === true;
   const pointLimit = Math.max(2, Math.min(240, Math.floor(Number(opts?.maxPoints) || 28)));
@@ -4659,7 +4613,6 @@ function buildWindows(windows){
   };
 }
 
-/* ── VMware ESXi / vCenter ── */
 function vmwareHealthDot(online, health, maintenance = false) {
   if (!online) return 'md-red';
   if (String(health || '').toLowerCase() === 'red') return 'md-red';
@@ -4958,7 +4911,6 @@ function buildVmware(vmware) {
   };
 }
 
-/* ── Kubernetes ── */
 function buildKubernetes(k8s){
   if(!k8s) return null;
   if(k8s._connecting){
@@ -5200,7 +5152,6 @@ function nasSummaryMetricHtml({ online = 0, total = 0, cpu = null, ram = null, t
   </div>`;
 }
 
-/* ── SNMP-backed devices ── */
 function buildSynology(syn, opts = {}){
   if(!syn?.length) return null;
   const panelId = opts.id || 'snmp';
@@ -5440,12 +5391,10 @@ function buildSynology(syn, opts = {}){
   };
 }
 
-/* ── UniFi (controller API + SNMP-branded devices, one card — design 1A) ── */
 function buildUnifi(data){
   const snmpRows = snmpRowsForPanel(data.snmp, 'unifi');
   const uf = data.unifi;
   const meta = { id:'unifi', ...PLATFORM_META.unifi };
-  // No controller configured: exact pre-controller behavior (regression case).
   if (!uf || !Array.isArray(uf.instances) || !uf.instances.length) {
     return buildSynology(snmpRows, meta);
   }
@@ -5454,8 +5403,6 @@ function buildUnifi(data){
   const connecting = instances.every(i => i._connecting);
   const devices = instances.flatMap(i => (i.devices || []).map(d => ({ ...d, _inst: i })));
 
-  // Same-device dedupe (design 6A): controller row wins; matched SNMP rows are
-  // embedded inside the controller row's expand body so no detail is lost.
   const ctrlKeys = new Set();
   const devKeys = d => [d.ip, ...(d.aliases || []), d.name && String(d.name).toLowerCase()].filter(Boolean);
   devices.forEach(d => devKeys(d).forEach(k => ctrlKeys.add(k)));
@@ -5464,7 +5411,6 @@ function buildUnifi(data){
   const onlineCount = devices.filter(d => d.online).length + unmatchedSnmp.filter(s => s.online).length;
   const totalCount = devices.length + unmatchedSnmp.length;
 
-  // Badge precedence law (design spec 1): WAN DOWN > N OFFLINE > DEGRADED > ok.
   const wanDown = instances.some(i => i.wan && i.wan.state === 'down');
   const offlineDevs = devices.filter(d => d.alertable);
   const offlineSnmp = unmatchedSnmp.filter(s => !s.online && !s._connecting);
@@ -5487,7 +5433,6 @@ function buildUnifi(data){
     : degraded ? bdg('yellow','degraded')
     : bdg('green','healthy');
 
-  // Summary strip: device counts + conditional WAN items (specs 3-4).
   const inst0 = instances[0];
   const wan = instances.map(i => i.wan).find(Boolean) || null;
   const wanQuality = instances.map(i => i.wanQuality).find(q => q === 'ok') || inst0.wanQuality;
@@ -5511,15 +5456,12 @@ function buildUnifi(data){
     online: onlineCount, total: totalCount,
     cpu: (() => { const v = devices.filter(d => d.cpu != null).map(d => d.cpu); return v.length ? Math.round(v.reduce((a,b)=>a+b,0)/v.length) : null; })(),
     ram: (() => { const v = devices.filter(d => d.ram).map(d => d.ram.percent); return v.length ? Math.round(v.reduce((a,b)=>a+b,0)/v.length) : null; })(),
-    // The Integration API has no temperature sensors — aggregate from the
-    // SNMP side (matched + unmatched rows), same as the SNMP-only card.
     temp: (() => {
       const v = snmpRows.filter(s => s.online && !s.temperatureStale).map(s => hasNum(s.cpuTemp) ? Number(s.cpuTemp) : (hasNum(s.systemTemp) ? Number(s.systemTemp) : null)).filter(t => t != null);
       return v.length ? Math.round(v.reduce((a,b)=>a+b,0)/v.length) : null;
     })(),
   }, { tempProfile:'unifi', tempKind:'system', tempLabel:'Temperature' });
 
-  // Row order (design F1): gateway pinned first, then OFFLINE, warn, online.
   const sorted = [...devices].sort((a, b) =>
     (b.isGateway - a.isGateway) || (b.alertable - a.alertable) || (b.warn - a.warn) || String(a.name).localeCompare(String(b.name)));
 
@@ -5533,9 +5475,6 @@ function buildUnifi(data){
     const isOpen = panelOpenState(stateKey, snmpOpen[stateKey]);
     snmpOpen[stateKey] = isOpen;
     const matched = matchOf(d);
-    // SNMP supplement (design 6A, flattened): render what the controller API
-    // cannot provide — temperatures, fans, bandwidth, disk I/O — directly in
-    // this row's body as ordinary chart rows. No nested collapsible row.
     const snmpDetail = matched ? (() => {
       const sd = matched;
       const lim = historyLimitFor(stateKey);
@@ -5592,8 +5531,6 @@ function buildUnifi(data){
         ${txNow != null ? `<div class="chart-row"><div class="chart-hdr"><span class="nb-label">WAN ↑</span><span class="nb-pct" style="color:var(--cyan)">${fmtRate(w.txBps)||'--'}</span></div>${histChart(hist,'wanTxMbps',txNow,lim,()=>'#22D3EE',rateSparkMax(hist,'wanTxMbps',txNow),' MB/s','WAN up')}</div>` : ''}
         ${w.latencyMs != null ? `<div class="chart-row"><div class="chart-hdr"><span class="nb-label">Latency</span><span class="nb-pct">${w.latencyMs} ms</span></div>${histChart(hist,'latency',w.latencyMs,lim,()=>'#F59E0B',null,' ms','Latency')}</div>` : ''}
         ${(() => {
-          // WAN availability strip: up/down timeline over the charted window,
-          // drawn from the 0/1 state series (design review — band successor).
           const pts = (w.history || []).slice(-Math.max(2, lim || 240));
           if (pts.length < 2) return '';
           const t0 = pts[0].time, t1 = pts[pts.length - 1].time;
@@ -5641,7 +5578,6 @@ function buildUnifi(data){
       </div>`;
   }).join('');
 
-  // Instance-level states (state matrix): connecting / error / stale rows.
   const instanceRows = instances.map(i => {
     if (i._connecting) return `<div class="node-hdr" style="cursor:default"><div class="mon-dot md-gray"></div><div class="node-name">${escHtml(i.name)}</div><div class="node-info">${escHtml(i.url || '')}</div>${bdg('gray','connecting…')}</div>`;
     if (!i.online) return `<div class="offline-row"><div class="mon-dot md-red"></div><div>${escHtml(i.name)} — controller unreachable<div class="offline-err">${escHtml(i.error || '')}</div></div></div>`;
@@ -5651,7 +5587,6 @@ function buildUnifi(data){
     return '';
   }).join('');
 
-  // Unmatched SNMP-branded devices keep rendering exactly as before, below.
   const snmpPanel = buildSynology(unmatchedSnmp, { ...meta, keyPrefix: 'ufx-' });
 
   return {
@@ -5667,7 +5602,6 @@ function buildUnifi(data){
   };
 }
 
-/* ── Healthchecks ── */
 function buildHealthchecks(hc){
   if(!hc) return null;
   const {online, summary:s={}, checks=[]} = hc;
@@ -5750,7 +5684,6 @@ function buildHealthchecks(hc){
   };
 }
 
-/* ── Uptime Kuma ── */
 function normalizeUptimeStatus(status, fallback = 'unknown'){
   if(status === undefined || status === null || status === '') return fallback || 'unknown';
   if(typeof status === 'boolean') return status ? 'up' : 'down';
@@ -5954,7 +5887,6 @@ function buildUptimeKuma(uk){
   };
 }
 
-/* ── Built-in service checks ── */
 function buildChecks(chk){
   if(!chk) return null;
   const checks = chk.checks || [];
@@ -6021,7 +5953,6 @@ function buildChecks(chk){
   };
 }
 
-/* ── Prometheus ── */
 function prometheusHealth(prom){
   if(!prom) return { state:'unknown', badgeCls:'gray', label:'unknown' };
   const instances = prom.instances || [];
@@ -6178,7 +6109,6 @@ function buildPrometheus(prom){
   };
 }
 
-/* ── Docker ── */
 function dockerHistoryKey(name) {
   return 'docker:' + String(name || 'host').replace(/[^A-Za-z0-9_.:-]/g, '_');
 }
@@ -6337,7 +6267,6 @@ function buildDocker(docker){
   };
 }
 
-/* ── Dockhand ── */
 function buildDockhand(dockhand){
   if(!dockhand) return null;
   const instances = dockhand.instances || [];
@@ -6441,7 +6370,6 @@ function toggleDockhandInstance(idx, key){
   document.getElementById(`dockhand-chev-${idx}`)?.classList.toggle('open', next);
 }
 
-/* ── Firewalls ── */
 function buildFirewall(fw){
   if(!fw) return null;
   const instances = fw.instances || [];
@@ -7297,7 +7225,6 @@ function togglePortainerInstance(idx, key){
   document.getElementById(`portainer-chev-${idx}`)?.classList.toggle('open', next);
 }
 
-/* ── Databases ── */
 function fmtBytes(b){
   if(b==null) return '';
   const u=['B','KB','MB','GB','TB']; let i=0,n=Number(b);
@@ -7540,7 +7467,6 @@ async function removePendingAgent(id, btn){
   }
 }
 
-/* ── Independent platform ordering (sidebar vs dashboard) ── */
 function orderIds(ids, order){
   const saved = cleanUiOrder(order).filter(id => ids.includes(id));
   return [...saved, ...ids.filter(id => !saved.includes(id))];
@@ -7986,7 +7912,6 @@ function initOverviewDrag(){
   window._overviewDragWindowHandlers = { moveDrag, endDrag };
 }
 
-/* ── Platform icons (custom via dashboard-icons CDN, fallback to default) ── */
 function iconUrl(name){
   if(!name) return null;
   name = String(name).trim();
@@ -8037,7 +7962,6 @@ function sidebarMetaHtml(meta){
     .join('');
 }
 
-/* ── Sidebar card ── */
 function sidebarCard(panel, isActive){
   const iconSvg = platformIcon(panel);
   const meta = panel.sbMeta !== undefined ? panel.sbMeta : (panel.meta || '');
@@ -10327,7 +10251,6 @@ function toggleOverviewGroup(grpId){
   if(grp) grp.classList.toggle('open', overviewK8sOpen[grpId]);
 }
 
-/* ── Render ── */
 const LIVE_INVENTORY_ARRAY_KEYS = new Set([
   'linux','windows','docker','database','snmp','instances','devices','nodes','hosts','vms','containers','pods','deployments',
   'services','environments','projects','targets','monitors','checks','datastores','repositories','sessions','pipelines','zones',
@@ -10335,9 +10258,6 @@ const LIVE_INVENTORY_ARRAY_KEYS = new Set([
 ]);
 function mergeLiveInventory(previous, next, depth = 0, inheritedIncomplete = false){
   if(!previous || !next || typeof previous !== 'object' || typeof next !== 'object' || depth > 12) return next;
-  // Transport/snapshot flags describe the entire subtree. Local collector
-  // errors only make this object's own inventory arrays non-authoritative;
-  // otherwise one failed instance could keep deleted items in healthy siblings.
   const subtreeIncomplete = inheritedIncomplete || next.loading === true || next.refreshing === true || next._stale === true || next._connecting === true || next._snapshot === true || next.snapshot === true || next.complete === false;
   const authoritativeEmpty = next._empty === true;
   const incomplete = subtreeIncomplete || next.partial === true || next.devicesComplete === false || !!next.resourceError || (!!next.error && !authoritativeEmpty);
@@ -10375,9 +10295,6 @@ function render(data, opts = {}){
     const notificationAdvanced = Number(data?.notifyRevision || 0) > Number(window._lastData.notifyRevision || 0);
     if(Number.isFinite(previousTime) && Number.isFinite(nextTime) && nextTime < previousTime){
       if(!notificationAdvanced || !Array.isArray(data?.notifyDisabled)) return;
-      // A delayed status response may still carry the newest notification
-      // revision. Keep the newer status/inventory snapshot and reconcile only
-      // the notification fields from that response.
       data = {
         ...window._lastData,
         notifyDisabled: data.notifyDisabled,
@@ -10653,7 +10570,6 @@ function render(data, opts = {}){
   restorePageScroll(pageScroll);
 }
 
-/* ── Sidebar resize ── */
 function applyRailCollapsed(collapsed){
   document.documentElement.classList.toggle('rail-collapsed', !!collapsed);
   document.body.classList.toggle('rail-collapsed', !!collapsed);
@@ -10764,7 +10680,6 @@ function toggleRail(){
   });
 })();
 
-/* ── Activity line ── */
 const activityLineSources = new Set();
 let activityLineOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 let activityLineTransient = '';
@@ -11825,12 +11740,6 @@ function ensureDashboardContent(reason = ''){
   }
   return true;
 }
-/* Compact refresh payloads trim every history series to ~120 points while the
-   charts render a wider window (e.g. 240 slots for 1h) and left-pad missing
-   slots — so the first refresh after a detailed initial load blanked the left
-   half of every chart. Merge: keep previously-known points that are older than
-   the new payload's first sample. Object arrays (instances/devices/nodes/…)
-   are aligned by identity so histories survive reordering. */
 const HISTORY_MERGE_MAX = 14114;
 function historyItemKey(item){
   if(!item || typeof item !== 'object') return null;
@@ -11935,8 +11844,6 @@ async function fetchExpandedHistory(points){
     if(!r.ok) throw new Error('HTTP ' + r.status);
     const body = await r.json();
     mergeHistoryPayload(window._lastData, body.data || {});
-    // Remember the requested range too: the server may cap the returned points.
-    // Automatic panel hydration must not keep requesting that capped range.
     historyRequestedPoints = Math.max(historyRequestedPoints, points);
     window._lastData._viewHistoryLimit = Math.max(Number(window._lastData._viewHistoryLimit || 0), Number(body._historyPoints || points));
     writeStatusCache(window._lastData);

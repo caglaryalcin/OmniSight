@@ -1,9 +1,3 @@
-# Swarm-ready stack file using the published image (no build step).
-# Nothing to pre-create: the single ./data directory holds all state
-# (config.yaml, secret.key, auth.yaml, sessions.yaml, kube.bin) and Docker
-# creates it automatically. Configure everything from the Settings UI.
-#
-#   docker stack deploy -c docker-stack.yml omnisight
 version: "3.8"
 
 services:
@@ -16,7 +10,7 @@ services:
       - TZ=${TZ:-UTC}
       - OMNISIGHT_SECRET=${OMNISIGHT_SECRET:-}
     volumes:
-      - ./data:/app/data      # all state (config.yaml, secret.key, auth.yaml, sessions.yaml, kube.bin)
+      - ./data:/app/data
     deploy:
       replicas: 1
       restart_policy:

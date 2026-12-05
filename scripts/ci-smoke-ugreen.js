@@ -1,6 +1,3 @@
-// UGOS protocol regressions against local HTTP and WebSocket fixtures.
-// Shapes follow published hardware responses and source references in the
-// UGREEN integration documentation; these fixtures are not a real NAS capture.
 const assert = require('assert');
 const crypto = require('crypto');
 const http = require('http');
@@ -11,8 +8,6 @@ const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLen
 const { getAllUgreenData, configuredInstances, _resetRuntime } = require('../src/ugreen');
 
 function decryptLoginPassword(ciphertext) {
-  // Recent Node/OpenSSL rejects PKCS#1 v1.5 privateDecrypt. Inspect the test
-  // key's raw RSA block instead; production only needs publicEncrypt.
   const block = crypto.privateDecrypt({ key: privateKey, padding: crypto.constants.RSA_NO_PADDING }, Buffer.from(ciphertext, 'base64'));
   assert.strictEqual(block[0], 0);
   assert.strictEqual(block[1], 2, 'login password must use RSA PKCS#1 v1.5 padding');

@@ -55,10 +55,6 @@ function existingItemFor(incomingItem, existingArr, index, existingByIdentity) {
     if (configIdMatches?.length === 1) return configIdMatches[0];
     if (configIdMatches?.length > 1) return undefined;
 
-    // A newly generated UI id is not proof that a sole legacy row is the same
-    // card. Only the transient, explicit originalResource hint may migrate a
-    // legacy CI token to that new id. This prevents a brand-new card (notably
-    // "All repositories") from silently borrowing another card's credential.
     const originalResource = String(incomingItem.originalResource || '').trim();
     if (!originalResource) return undefined;
     const resourceKey = `ciResource:${provider}:${normalizedIdentityValue(originalResource)}`;
@@ -70,23 +66,17 @@ function existingItemFor(incomingItem, existingArr, index, existingByIdentity) {
   for (const key of identityKeys) {
     let matches = existingByIdentity.get(key);
     if (incomingHasConfigId && !key.startsWith('configId:')) {
-      // A generated configId may migrate one legacy row, but it must never use
-      // a secondary identity to inherit a secret from another modern row.
       matches = matches?.filter(item => item?.configId == null || item.configId === '');
     }
     if (matches?.length === 1) return matches[0];
     if (key.startsWith('configId:') && matches?.length > 1) return undefined;
   }
 
-  // A single legacy item may gain a display name or have its endpoint edited.
-  // In that unambiguous case it is still the same item, so keep its secrets.
   const fallbackItems = incomingHasConfigId
     ? existingArr.filter(item => item?.configId == null || item.configId === '')
     : existingArr;
   if (fallbackItems.length === 1) return fallbackItems[0];
 
-  // Items without an identity (for example a partially completed new row) can
-  // only be matched safely by their position.
   if (identityKeys.length === 0) return existingArr[index];
   return undefined;
 }
@@ -97,8 +87,6 @@ function preservedSecret(value) {
   try {
     return MASKED_SECRET_VALUES.has(decrypt(value)) ? undefined : value;
   } catch {
-    // Keep ciphertext that cannot be inspected here; dropping it would lose a
-    // potentially valid secret after a key/config recovery operation.
     return value;
   }
 }

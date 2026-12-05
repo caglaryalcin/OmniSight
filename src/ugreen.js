@@ -5,7 +5,6 @@ const WebSocket = require('ws');
 const { mapLimit } = require('./concurrency');
 const { getGenericNasData } = require('./snmp');
 
-// UGOS protocol and hardware-reply references are listed in DOCUMENTATION.md.
 const sessions = new Map();
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const IDLE_SESSION_MS = 120000;
@@ -200,7 +199,6 @@ async function request(inst, session, path, options = {}) {
     url.search = '';
     url.searchParams.set('encrypt_query', encryptQuery(key, query));
     headers['X-Ugreen-Security-Code'] = seal(session.publicKey, key.toString('ascii'));
-    // Required UGOS protocol transformation, not a password hash.
     headers['X-Ugreen-Security-Key'] = crypto.createHash('md5').update(session.token).digest('hex');
     headers['X-Ugreen-Token'] = seal(session.publicKey, session.token);
   } else if (options.auth !== false) url.searchParams.set('token', session.token);
@@ -289,7 +287,6 @@ function storageRow(row, pool = false) {
   return {
     name: String(row.label || row.name || (pool ? 'Storage pool' : 'Volume')), mountpoint: row.mntpath || '',
     totalBytes, usedBytes, freeBytes: number(row.available),
-    // Pool 'used' is allocated capacity, not filesystem fullness.
     usedPercent: !pool && totalBytes > 0 && usedBytes !== null ? Math.min(100, Math.max(0, usedBytes / totalBytes * 100)) : null,
     status: row.status == null ? '' : states[Number(row.status)] || `status ${row.status}`,
     warning: pool ? [2, 3, 4].includes(number(row.status)) : [1, 2, 3].includes(number(row.status)),

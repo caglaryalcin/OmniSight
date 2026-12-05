@@ -1,7 +1,3 @@
-// OmniSight no longer uses a service worker for app-shell/data caching.
-// Older releases cached full HTML shells and API responses, which could make a
-// deployed image keep serving stale "Loading..." screens. This worker exists
-// only to clean up those old caches and unregister itself.
 function shouldDeleteCache(name) {
   return true;
 }
@@ -32,5 +28,4 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  // Intentionally do not intercept requests.
 });

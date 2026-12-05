@@ -1,4 +1,3 @@
-// Exercise real notification timing with controlled time and local delivery stubs.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -30,7 +29,6 @@ async function run() {
   const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const harness = () => {
     const h = createHarness(source);
-    // A deliberately different default proves CPU usage resolves rules.cpu.
     h.context.config.alerts.rules = { default: { durationSeconds: 0 }, cpu: { durationSeconds: 60 } };
     h.mature([cpu(20)]);
     return h;

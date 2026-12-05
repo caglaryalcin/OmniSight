@@ -141,10 +141,6 @@ function diskTempNum(value) {
 function normalizeTemperature(value) {
   let n = snmpNumber(value);
   if (!Number.isFinite(n)) return null;
-  // An exact 0 is an unpopulated sensor slot, not a reading — UniFi gateways
-  // expose stub rows (e.g. "Board Temp" = 0) for sensors the hardware lacks.
-  // Real lm-sensors values arrive in milli/deci-degrees, so a true 0.000° is
-  // not observed in practice.
   if (n === 0) return null;
   if (Math.abs(n) > 1000) n /= 1000;
   else if (Math.abs(n) > 200) n /= 10;
@@ -287,8 +283,6 @@ async function getHrMemory(session, options = {}) {
 const cpuPrev = new Map();
 const memPrev = new Map();
 const temperaturePrev = new Map();
-// Vendor-neutral CPU via UCD ssCpuRaw counters (delta over poll interval).
-// Works on any net-snmp based device (Linux, UniFi, pfSense, …).
 function ucdRawCpuSnapshot(values = []) {
   const [user, nice, system, idle, wait] = values.map(toNum);
   if (![user, system, idle].every(Number.isFinite)) return null;
@@ -533,21 +527,18 @@ async function getSensorMetrics(session, options = {}) {
     temperatures.push(...entity.temperatures);
     fanSpeeds.push(...entity.fanSpeeds);
   } catch {
-    // ENTITY-SENSOR-MIB is optional.
   }
   const temperatureReaders = options.generic ? [getUcdSensorTemperatures] : [getUcdSensorTemperatures, getScalarTemperatures];
   for (const reader of temperatureReaders) {
     try {
       temperatures.push(...await reader(session));
     } catch {
-      // Many devices expose only one of these tables.
     }
   }
   for (const reader of options.generic ? [] : [getScalarFanSpeeds]) {
     try {
       fanSpeeds.push(...await reader(session));
     } catch {
-      // Fan speed is optional and often absent.
     }
   }
   if (!options.generic) {
@@ -556,7 +547,6 @@ async function getSensorMetrics(session, options = {}) {
       temperatures.push(...routerOs.temperatures);
       fanSpeeds.push(...routerOs.fanSpeeds);
     } catch {
-      // Non-MikroTik devices do not expose the RouterOS health gauge table.
     }
   }
   return {
@@ -992,7 +982,6 @@ async function getDiskIO(session, deviceKey, preferSynology = false) {
       const data = await getDiskIoFromTable(session, deviceKey, base, source, readKeys, writeKeys);
       if (data) return data;
     } catch {
-      // Some devices simply do not expose this table.
     }
   }
   return null;
@@ -1199,8 +1188,6 @@ async function getGenericNasVolumes(session) {
   const sizes = columns['5'] || {};
   const used = columns['6'] || {};
   return Object.keys(sizes).map(index => {
-    // HOST-RESOURCES-MIB hrStorageFixedDisk; memory/swap and removable media
-    // are not NAS volumes. This table does not report RAID or SMART health.
     const type = cleanSnmpText(types[index]).trim().replace(/^\./, '');
     if (type !== '1.3.6.1.2.1.25.2.1.4' && type !== '4') return null;
     const allocationUnits = snmpNumber(units[index]);

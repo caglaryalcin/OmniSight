@@ -471,9 +471,6 @@ function githubAllConfiguredCacheTtl(row = {}, root = {}) {
 }
 
 function githubAllRateSafeCacheTtl(requestCount) {
-  // Keep projected primary REST usage at or below a conservative 4,000
-  // requests/hour. The 60s floor also prevents a 15s dashboard refresh from
-  // repeatedly polling even very small accounts.
   const count = Math.max(1, Number(requestCount) || 1);
   return Math.max(GITHUB_ALL_MIN_CACHE_TTL_MS, Math.ceil((count * 60 * 60 * 1000) / 4000));
 }
@@ -530,8 +527,6 @@ async function collectGithubAllProjects(row = {}, root = {}, requestFn = request
     };
   }
 
-  // Listing is capped at ten 100-item pages and Actions requests are kept to a
-  // small bounded pool so a large account cannot create unbounded API pressure.
   const requestedConcurrency = Number(row.allRepositoriesConcurrency
     || root.allRepositoriesConcurrency
     || 1);

@@ -3,43 +3,22 @@ const https = require('https');
 const { mapLimit } = require('./concurrency');
 const { loadHistoryMap, scheduleSaveHistoryMap, historyStorageMaxPoints, appendHistoryPoint } = require('./historyStore');
 
-// UniFi Network collector — official Integration API first, legacy API only for
-// WAN quality (stat/health), per the design doc.
-//
-//   basePathDetect (cached)          legacy auth (optional, WAN quality only)
-//   ┌───────────────────────────┐    ┌──────────────────────────────────────┐
-//   │ /proxy/network/integration│    │ ok ──► stat/health (latency/loss)    │
-//   │   /v1  (UniFi OS console) │    │ 401 ──► re-login once ──► retry      │
-//   │ /v1    (self-hosted)      │    │ 3 consecutive fails ──► degraded:    │
-//   │ both fail ──► error state │    │   wanQuality='unavailable' until a   │
-//   └───────────────────────────┘    │   later login succeeds               │
-//                                    └──────────────────────────────────────┘
-//   HTTP 429 anywhere ──► keep last-good result, skip this instance for
-//   COOLDOWN_CYCLES refreshes (per-instance; other instances unaffected).
-//   Per-device stats fetched every STATS_EVERY_N refreshes; topology details
-//   every DETAILS_EVERY_N refreshes; device list + WAN state every refresh.
 
 const UNIFI_HISTORY_MAX = historyStorageMaxPoints(30);
 const uniHistory = loadHistoryMap('unifi-history', UNIFI_HISTORY_MAX);
 
-const STATS_EVERY_N = 4;      // stats cadence: every 4th refresh (~60s at 15s)
-const DETAILS_EVERY_N = 20;   // topology cadence: every 20th refresh (~5m at 15s)
-const COOLDOWN_CYCLES = 4;    // refreshes to skip after a 429
-const LEGACY_MAX_FAILS = 3;   // consecutive legacy failures before degrading
-const MAX_PAGES = 40;         // pagination walk safety cap
-const PAGE_LIMIT = 200;       // requested page size (server may clamp lower)
+const STATS_EVERY_N = 4;
+const DETAILS_EVERY_N = 20;
+const COOLDOWN_CYCLES = 4;
+const LEGACY_MAX_FAILS = 3;
+const MAX_PAGES = 40;
+const PAGE_LIMIT = 200;
 
-// Device states that page. Everything transitional renders as a warn pill
-// without alerting (fleet firmware upgrades must not storm).
 const ALERTABLE_STATES = new Set(['OFFLINE']);
 const WARN_STATES = new Set(['UPDATING', 'ADOPTING', 'GETTING_READY', 'PENDING_ADOPTION', 'PROVISIONING']);
 
-// Per-instance runtime state, keyed by instance url. Survives across refreshes
-// within the process; deliberately not persisted.
 const runtime = new Map();
 
-// Runtime state is keyed by url+site so two instances can watch different
-// sites on the same controller without sharing siteId/stats/cooldown state.
 function rtKeyOf(inst) {
   return inst._rtKey || `${cleanBaseUrl(inst.url)}|${String(inst.site || '').trim().toLowerCase()}`;
 }
@@ -48,16 +27,16 @@ function rt(inst) {
   const key = rtKeyOf(inst);
   if (!runtime.has(key)) {
     runtime.set(key, {
-      basePath: null,          // '/proxy/network/integration/v1' | '/v1'
-      unifiOs: null,           // true when the /proxy prefix answered
+      basePath: null,
+      unifiOs: null,
       siteId: null,
       legacySiteName: null,
       tick: 0,
-      statsCache: new Map(),   // device id -> normalized stats
-      detailsCache: new Map(), // device id -> adopted-device detail (uplink/features)
-      detailsSupported: null,  // null unknown, true available, false unsupported
+      statsCache: new Map(),
+      detailsCache: new Map(),
+      detailsSupported: null,
       detailsNextTick: 1,
-      cooldown: 0,             // refreshes left to skip after 429
+      cooldown: 0,
       lastGood: null,
       legacy: { cookie: '', csrf: '', fails: 0 },
       agent: null,
@@ -165,9 +144,6 @@ async function apiGet(inst, path) {
   return body;
 }
 
-// Walk the offset/limit/totalCount envelope. Returns { rows, complete } —
-// `complete` is false when the walk could not corroborate totalCount, in which
-// case callers must NOT treat missing devices as removed (design fold-in #2).
 async function apiGetAll(inst, path) {
   const rows = [];
   let offset = 0;
@@ -179,7 +155,6 @@ async function apiGetAll(inst, path) {
     rows.push(...data);
     totalCount = num(body.totalCount) != null ? num(body.totalCount) : totalCount;
     if (totalCount == null) {
-      // No envelope (plain array response): single page, treat as complete.
       return { rows, complete: true };
     }
     if (rows.length >= totalCount || data.length === 0) break;
@@ -188,7 +163,6 @@ async function apiGetAll(inst, path) {
   return { rows, complete: totalCount == null || rows.length >= totalCount };
 }
 
-// Probe the UniFi OS proxy prefix first, then the self-hosted bare path.
 async function detectBasePath(inst) {
   const state = rt(inst);
   if (state.basePath) return;
@@ -210,7 +184,6 @@ async function detectBasePath(inst) {
       return body;
     } catch (err) {
       if (err instanceof HttpError && [401, 403].includes(err.status)) {
-        // Auth failure means the path exists — surface the real problem.
         state.basePath = probe.base;
         state.unifiOs = probe.unifiOs;
         throw err;
@@ -231,7 +204,6 @@ async function resolveSite(inst) {
     ? rows.find(s => [s.id, s.name, s.internalReference].some(v => String(v || '').toLowerCase() === want)) || rows[0]
     : rows[0];
   state.siteId = site.id;
-  // Legacy API uses the short site name ('default'), not the Integration id.
   state.legacySiteName = String(inst.legacy?.site || site.internalReference || 'default');
   return state.siteId;
 }
@@ -361,9 +333,6 @@ function applyStats(dev, stats = {}) {
   return dev;
 }
 
-// ---------------------------------------------------------------------------
-// Legacy API (WAN quality only). Dual login path per design fold-in #5.
-// ---------------------------------------------------------------------------
 
 function legacyConfigured(inst) {
   return !!(inst.legacy && inst.legacy.username && inst.legacy.password);
@@ -407,9 +376,6 @@ function normalizeHealth(body = {}) {
   };
 }
 
-// Returns { quality: 'ok'|'unavailable'|'unconfigured', data|error }.
-// Single re-login on 401; LEGACY_MAX_FAILS consecutive failures => degraded
-// until a later cycle logs in successfully again.
 async function fetchWanQuality(inst) {
   const state = rt(inst);
   if (!legacyConfigured(inst)) return { quality: 'unconfigured' };
@@ -440,12 +406,6 @@ async function fetchWanQuality(inst) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// History — same pattern as the SNMP collector: the module owns its rolling
-// series ('unifi-history'), attaches them to rows, and schedules persistence.
-// Device points at stats cadence; WAN point (incl. up 0/1) every refresh so
-// "ISP events" can be derived from falling edges.
-// ---------------------------------------------------------------------------
 
 function pushHistory(key, point) {
   const rows = appendHistoryPoint(uniHistory.get(key) || [], point);
@@ -470,7 +430,6 @@ function recordHistory(inst, devices, wan, statsUpdated) {
     }
   }
   if (wan) {
-    // Migrate series recorded under the pre-multi-site key (url only).
     const wanKey = `wan:${rtKeyOf(inst)}`;
     const legacyKey = `wan:${cleanBaseUrl(inst.url)}`;
     if (!uniHistory.has(wanKey) && uniHistory.has(legacyKey)) {
@@ -486,7 +445,6 @@ function recordHistory(inst, devices, wan, statsUpdated) {
       txBps: wan.txBps,
     });
     changed = true;
-    // Falling edges over the retention window = "ISP events" (design fold-in #8).
     const edges = [];
     const rows = wan.history;
     for (let i = 1; i < rows.length; i++) {
@@ -529,7 +487,6 @@ async function getUnifiInstance(inst, idx) {
   const state = rt(inst);
   state.tick += 1;
 
-  // 429 cooldown: serve last-good, skip the controller entirely (fold-in #7).
   if (state.cooldown > 0) {
     state.cooldown -= 1;
     if (state.lastGood) {
@@ -546,7 +503,6 @@ async function getUnifiInstance(inst, idx) {
     const devices = rows.map(normalizeDevice);
     const topologyDetailsAvailable = await refreshDeviceDetails(inst, devices, complete);
 
-    // Split cadence: stats every STATS_EVERY_N refreshes; cached in between.
     const wantStats = state.tick % STATS_EVERY_N === 1 || state.statsCache.size === 0;
     if (wantStats) {
       await mapLimit(devices.filter(d => d.online), Number(inst.statsConcurrency || 4), async dev => {
@@ -565,10 +521,6 @@ async function getUnifiInstance(inst, idx) {
 
     const gateway = devices.find(d => d.isGateway) || null;
     if (gateway) {
-      // The controller URL host is one of the gateway's own IPs (often a
-      // different interface than the one the controller reports, which can be
-      // the WAN address). Expose it as a match alias so SNMP/API dedupe works
-      // for the gateway too.
       try {
         const urlHost = new URL(cleanBaseUrl(inst.url)).hostname;
         if (urlHost && urlHost !== gateway.ip) gateway.aliases = [urlHost];
@@ -578,10 +530,6 @@ async function getUnifiInstance(inst, idx) {
     let wan = null;
     if (gateway) {
       wan = {
-        // Transitional gateway states (updating/adopting/provisioning — e.g.
-        // during a UniFi reprovision) are NOT WAN outages: map to 'unknown'
-        // so no down-edge is recorded and no alert fires. Only a genuinely
-        // OFFLINE gateway (or legacy-reported error) marks the WAN down.
         state: gateway.alertable ? 'down' : gateway.online ? 'up' : 'unknown',
         rxBps: gateway.uplink?.rxBps ?? null,
         txBps: gateway.uplink?.txBps ?? null,
@@ -618,7 +566,6 @@ async function getUnifiInstance(inst, idx) {
       }
       return offlineInstance(inst, 'rate limited (HTTP 429), backing off');
     }
-    // Base path / site resolution may be stale after controller changes.
     if (err instanceof HttpError && [404].includes(err.status)) {
       state.basePath = null;
       state.siteId = null;
@@ -639,10 +586,6 @@ async function getAllUnifiData(config = {}) {
   return { online: summary.up > 0, error: firstError, summary, instances: rows };
 }
 
-// Settings "Test connection": probes both auth paths independently so the UI
-// can show "API ok / WAN quality failing" (design spec 5). Runs against an
-// isolated runtime key so a failing test never pushes the production instance
-// toward the 3-strike degraded state.
 async function testUnifiConnection(input = {}) {
   const inst = { ...input, name: input.name || 'test', _rtKey: `test:${cleanBaseUrl(input.url)}:${Date.now()}` };
   const out = { api: { ok: false }, wanQuality: { configured: legacyConfigured(inst), ok: false } };
@@ -667,9 +610,6 @@ async function testUnifiConnection(input = {}) {
   }
 }
 
-// Test hook: reset module-level runtime state between fixture scenarios.
-// Also discards in-memory history and any pending debounced save so fixture
-// data can never flush into data/unifi-history.yaml. Never called by server.js.
 function _resetRuntime() {
   for (const state of runtime.values()) {
     try { state.agent?.destroy(); } catch {}

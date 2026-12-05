@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 
-# Copyright (c) 2026 community-scripts ORG
-# Author: caglaryalcin
-# License: MIT | https://github.com/community-scripts/ProxmoxVED/raw/main/LICENSE
-# Source: https://github.com/caglaryalcin/OmniSight
 
 source /dev/stdin <<<"$FUNCTIONS_FILE_PATH"
 color

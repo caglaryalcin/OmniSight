@@ -278,9 +278,6 @@ function migrateCloudflareStickyState(state, cloudflare = {}) {
         next.set(check.key, next.get(legacyKey));
       }
     }
-    // An unknown expiry cannot resolve the old incident. Carry its delivered
-    // state onto the row until a known value confirms recovery; consume the
-    // aggregate now so it cannot suppress a later, independent incident.
     for (const domain of Array.isArray(cloudflare.domains) ? cloudflare.domains : []) {
       const baseKey = cloudflareResourceNotifyKey('domain', domain);
       const key = `${baseKey}:${stage}`;
@@ -293,8 +290,6 @@ function migrateCloudflareStickyState(state, cloudflare = {}) {
 
 function migrateCloudflareNotificationState(disabled, topics, legacy = {}, cloudflare = {}, explicitKey = '') {
   legacy = legacy || {};
-  // Remember which rows inherited the old global switch. A later explicit
-  // enable must survive refreshes, restarts and temporarily missing inventory.
   const kinds = ['zone', 'tunnel', 'domain'];
   const offKinds = new Set((Array.isArray(legacy.disabledKinds) ? legacy.disabledKinds : []).filter(kind => kinds.includes(kind)));
   const inheritedTopics = { ...(legacy.topics || {}) };
@@ -347,8 +342,6 @@ function isVolatileMetricCheck(check = {}) {
   return ['threshold', 'anomaly'].includes(check.kind) && ['cpu', 'ram'].includes(resourceMetric(check));
 }
 
-// One resource excursion has one notification episode. Explicit thresholds take
-// precedence; anomalies still detect unusual load below the configured threshold.
 function coalesceMetricChecks(checks) {
   const merged = new Map(checks);
   for (const [key, check] of checks) {

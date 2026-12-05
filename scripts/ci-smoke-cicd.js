@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// CI smoke tests for CI/CD resource discovery. The injected request function
-// returns bare JSON payloads, matching APIs where pagination headers are not
-// exposed to the collector.
 const assert = require('assert');
 
 const {
