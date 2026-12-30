@@ -1619,7 +1619,20 @@ function testStaticRegressions() {
   assert.ok(server.includes("staticAssetVersion('/i18n.js')") && server.includes("raw === staticAssetVersion(req?.path)"), 'production i18n URL must change when translation content changes');
   assert.ok(server.includes("'/docs': '/docs.html'") && server.includes('__OMNISIGHT_EMBED_VERSIONS_JSON__') && !server.includes("app.get('/docs.md'"), 'production documentation must use an injected content version without a Markdown route');
   assert.ok(server.includes('Number.isFinite(requested) && requested > 0'), 'invalid history point requests must use the safe dashboard default');
-  assert.match(deploy, /linux\/amd64,linux\/arm64/);
+  const jobs = require('js-yaml').load(deploy).jobs;
+  for (const [arch, runner] of [['amd64', 'ubuntu-24.04'], ['arm64', 'ubuntu-24.04-arm']]) {
+    const job = jobs[arch];
+    assert.strictEqual(job['runs-on'], runner, `build ${arch} natively`);
+    assert.strictEqual(job.env.PLATFORM, `linux/${arch}`);
+    const build = job.steps.find(step => step.id === 'build');
+    assert.strictEqual(build.with.platforms, '${{ env.PLATFORM }}');
+    assert.match(build.with.outputs, /push-by-digest=true/, 'single-platform builds must not publish shared tags');
+    assert.strictEqual(job.outputs.digest, '${{ steps.build.outputs.digest }}');
+  }
+  assert.deepStrictEqual(jobs.publish.needs.slice().sort(), ['amd64', 'arm64']);
+  const publish = jobs.publish.steps.find(step => step.run?.includes('docker buildx imagetools create'));
+  assert.strictEqual(publish.env.AMD64_DIGEST, '${{ needs.amd64.outputs.digest }}');
+  assert.strictEqual(publish.env.ARM64_DIGEST, '${{ needs.arm64.outputs.digest }}');
   assert.strictEqual((ci.match(/screenshots\/\*\*/g) || []).length, 2, 'README screenshots and media-only pushes must skip both CI push and pull-request runs');
   for (const pattern of ['**/*.gif', '**/*.png', '**/*.jpg', '**/*.jpeg', '**/*.webp']) {
     assert.strictEqual((ci.match(new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length, 2, `${pattern} must be ignored by CI push and pull-request runs`);
