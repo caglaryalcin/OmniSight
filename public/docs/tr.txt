@@ -500,7 +500,7 @@ Portainer access tokenı kullanın. Kullanıcının stack veya Docker gateway en
 
 ### Veritabanları
 
-PostgreSQL, MySQL, MariaDB ve MongoDB desteklenir.
+PostgreSQL, MySQL, MariaDB ve MongoDB desteklenir. MongoDB için sunucu sürümü 4.4 veya üzeri olmalıdır.
 
 Toplanan veriler:
 
@@ -576,6 +576,10 @@ Adminler, platformun Ayarlar sayfasındaki X düğmesiyle veya Ajanlar sayfasın
 - Temizlik, OmniSight ajan servisini veya containerını, ajan dosyalarını, yapılandırmayı ve ilgili panel kaydını siler. İzlenen uygulamaları silmez.
 - Linux/systemd geçici bir systemd görevi, Windows hizmeti geçici bir native yardımcı `.exe`, container ajanları ise bağımsız bir Docker yardımcı containerı kullanır.
 - Docker Swarm servisindeki tek bir task, tüm servisi değiştirmeden güvenli biçimde kaldırılamaz. Swarm ile kurulan ajanları bir manager üzerinde stack veya servis komutuyla kaldırın.
+
+### Çevrim Dışı Ajan Kaydını Silme
+
+Bilgisayarı biçimlendirdiyseniz veya sunucuyu kullanımdan çıkardıysanız yönetici hesabıyla **Ajanlar** sayfasını açın. Çevrim dışı ajanın yanındaki **Kaydı sil** düğmesine tıklayıp işlemi onaylayın. OmniSight uzaktan kaldırma komutu göndermeden paneldeki kaydı siler. Ajan yeniden rapor gönderirse panelde tekrar görünür.
 
 ### Ajan Rolleri
 
@@ -896,6 +900,7 @@ Bu ayarlar güncellemelerden sonra Ctrl+F5 ihtiyacını azaltır.
 | `GET /api/agent/commands` | Ajan long-poll komutları |
 | `POST /api/agent/result` | Ajan komut sonucu |
 | `POST /api/agent/uninstall` | Etkileşimsiz uzaktan ajan kaldırma işlemini zamanla |
+| `POST /api/agent/remove` | Çevrim dışı ajan kaydını sil veya bekleyen kurulumu iptal et (yalnızca yöneticiler) |
 | `POST /api/webhook/event` | Harici olay alma |
 | `GET /api/public/status` | Herkese açık durum verisi |
 | `GET /api/about` | Sürüm ve yazar bilgisi |

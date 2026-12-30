@@ -9058,7 +9058,7 @@ app.get('/api/agents', (req, res) => {
     const sig = agentsViewSignature();
     const view = cachedView('agents:list', sig, () => ({ latestVersion: agentLatestVersion(), agents: agents.listAgents() }));
     const role = sessionRole(req);
-    sendCachedJson(req, res, `agents:list:${role}`, sig, () => redactForRole(req, view), {
+    sendCachedJson(req, res, `agents:list:${role}`, sig, () => redactForRole(req, { ...view, canDeleteRecords: role === 'admin' }), {
       cacheControl: 'no-store',
     });
   } catch (err) {
@@ -9211,12 +9211,19 @@ app.post('/api/agent/remove', (req, res) => {
   try {
     if (sessionRole(req) !== 'admin') return res.status(403).json({ error: 'Forbidden' });
     const { id } = req.body || {};
-    if (!id) return res.status(400).json({ error: 'id required' });
-    const pendingInstall = agents.listPendingInstalls().some(row => row.id === String(id));
+    if (typeof id !== 'string' || !id) return res.status(400).json({ error: 'id required' });
+    const pendingInstall = agents.listPendingInstalls().some(row => row.id === id);
+    if (!pendingInstall) {
+      const agent = agents.listAgents().find(row => row.id === id);
+      if (agent?.online || agent?.connecting) {
+        return res.status(409).json({ error: 'The agent is no longer offline. Refresh the list and try again.' });
+      }
+    }
     const ok = agents.removeAgent(id);
+    auditEvent('agent.remove', { id, ok }, req);
+    if (!ok) return res.status(404).json({ error: 'agent not found' });
     if (pendingInstall) acknowledgePendingAgentRevision();
     else refreshAgentCacheAfterRemoval();
-    auditEvent('agent.remove', { id, ok }, req);
     res.json({ ok, data: withRequestUiPreferences(req, cache.data) });
   } catch (err) { sendServerError(res, err); }
 });

@@ -571,7 +571,7 @@ Supported databases:
 - PostgreSQL.
 - MySQL.
 - MariaDB.
-- MongoDB.
+- MongoDB Server 4.4 or later.
 
 Collected data:
 
@@ -648,6 +648,10 @@ Admins can remove an installed agent with the X button in the platform's Setting
 - The cleanup removes the OmniSight agent service or container, agent files, configuration, and the corresponding dashboard record. It does not remove the monitored applications.
 - Linux/systemd uses a transient systemd task, the Windows service launches a temporary native helper executable, and container agents use an independent Docker helper container.
 - A single task in a Docker Swarm service cannot be safely removed without changing the whole service. Remove Swarm-installed agents with the stack or service command on a manager.
+
+### Delete an Offline Agent Record
+
+If you reformatted a computer or retired a host, sign in as an admin and open **Agents**. Select **Delete record** next to the offline agent and confirm. This removes the dashboard record without sending a remote uninstall command. If the agent reports again, it reappears on the dashboard.
 
 ### Agent Roles
 
@@ -960,6 +964,7 @@ This reduces the need for Ctrl+F5 after updates.
 | `GET /api/agent/commands` | Agent long-poll commands |
 | `POST /api/agent/result` | Agent command result |
 | `POST /api/agent/uninstall` | Schedule a non-interactive remote agent uninstall |
+| `POST /api/agent/remove` | Delete an offline agent record or cancel a pending installation (admin only) |
 | `POST /api/webhook/event` | External event ingest |
 | `GET /api/public/status` | Public status data |
 | `GET /api/about` | Version and author information |

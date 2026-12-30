@@ -1566,7 +1566,7 @@ function testStaticRegressions() {
   assert.ok(server.includes('report: agents.reportStatus(id)') && server.includes('Math.floor(Date.now() / 5000)'), 'agent ping must expose non-mutating report freshness and cached online state must expire with time');
   assert.ok(server.includes("agentVersion: agent.agentVersion || ''") && server.includes('role: agentInstallRole(agent)'), 'repair command responses must include the selected agent version and role');
   assert.ok(agentsPage.includes("${t('Check / repair')}") && agentsPage.includes("t('Run on affected host')"), 'offline agent action must direct users to check before repairing');
-  assert.ok(agentsPage.includes('showUninstallAgentModal') && agentsPage.includes("closeUninstallAgentModal(true)") && agentsPage.includes("fetch('/api/agent/uninstall'"), 'Agents must provide an explicit Yes-confirmed uninstall action');
+  assert.ok(agentsPage.includes('onclick="closeAgentRemovalModal(true)"') && agentsPage.includes('onclick="closeAgentRemovalModal(false)"'), 'agent removal must have explicit confirm and cancel controls');
   assert.ok(settings.includes("const endpoint = pendingInstall || removeRecordOnly ? '/api/agent/remove' : '/api/agent/uninstall'") && settings.includes("const removeRecordOnly = !pendingInstall && agent?.online === false") && settings.includes("confirmLabel: 'Yes'"), 'Settings must remotely uninstall online agents and safely remove stale offline records or pending installs');
   assert.ok(docsEnglish.includes('### Remote Uninstall') && docsTurkish.includes('### Uzaktan Kaldırma') && docsEnglish.includes('independent local helper'), 'both documentation languages must explain connection-independent remote uninstall');
   const i18nContext = { window: {} };
@@ -1914,6 +1914,77 @@ function testStaticRegressions() {
   assert.ok((settings.match(/class="btn-sm platform-add"/g) || []).length >= 5, 'non-standard platform add buttons must participate in the lock');
 }
 
+async function testAgentRemovalActions() {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'agents.html'), 'utf8');
+  const elements = {};
+  const requests = [];
+  const ui = {
+    window: { addEventListener() {} },
+    document: {
+      addEventListener() {},
+      getElementById: id => elements[id] ||= { classList: { add() {}, remove() {} }, focus() {} },
+    },
+    OmniI18n: { t: key => key, currentLang: () => 'en' },
+    fetch: async (url, options) => {
+      requests.push([url, options.method, JSON.parse(options.body)]);
+      return Response.json({ ok: true });
+    },
+  };
+  vm.runInNewContext(html.slice(html.indexOf('function currentLang()'), html.lastIndexOf('\napplyLanguage();')), ui);
+  const offline = { id: 'desktop-old', name: 'DESKTOP', platform: 'windows', online: false, connecting: false };
+  const online = { ...offline, id: 'desktop-new', online: true, agentVersion: '1.4.4' };
+  const row = (agent, admin = true) => ui.agentRowHtml(agent, '1.4.4', admin);
+  assert.match(row(offline), /Check \/ repair/);
+  assert.match(row(offline), /'record'\)">Delete record/);
+  assert.doesNotMatch(row(offline), /Uninstall/);
+  assert.doesNotMatch(row(offline, false), /Delete record/);
+  assert.doesNotMatch(row({ ...offline, connecting: true }), /Delete record/);
+  assert.doesNotMatch(row(online), /Delete record/);
+  assert.match(row(online), /'uninstall'\)"/);
+  assert.doesNotMatch(row({ ...online, agentVersion: '1.3.2' }), /removeAgent\(/);
+
+  const cached = { agents: [offline, online] };
+  const btn = { focus() {}, textContent: 'Delete record' };
+  let refreshes = 0;
+  Object.assign(ui, {
+    authHeaders: () => ({}), readAgentsCache: () => cached, writeAgentsCache() {}, renderAgents() {},
+    loadAgents: () => { refreshes++; },
+  });
+  const remove = () => ui.removeAgent(offline.id, offline.name, btn, 'record');
+  let action = remove();
+  assert.match(elements['remove-agent-target'].textContent, /desktop-old/);
+  assert.match(elements['remove-agent-note'].textContent, /No uninstall command/);
+  ui.closeAgentRemovalModal(false);
+  await action;
+  assert.strictEqual(requests.length, 0);
+
+  const post = ui.fetch;
+  ui.fetch = async () => Response.json({ error: 'Agent reconnected' }, { status: 409 });
+  action = remove();
+  ui.closeAgentRemovalModal(true);
+  await action;
+  assert.strictEqual(elements.msg.textContent, 'Agent reconnected');
+  assert.strictEqual(btn.disabled, false);
+  assert.strictEqual(btn.textContent, 'Delete record');
+  assert.deepStrictEqual(cached.agents, [offline, online]);
+
+  ui.fetch = post;
+  action = remove();
+  ui.closeAgentRemovalModal(true);
+  await action;
+  assert.deepStrictEqual(requests, [['/api/agent/remove', 'POST', { id: offline.id }]]);
+  assert.deepStrictEqual(cached.agents, [online]);
+  assert.strictEqual(refreshes, 1);
+  assert.strictEqual(elements.msg.textContent, 'Agent record removed');
+
+  action = ui.removeAgent(online.id, online.name, btn, 'uninstall');
+  assert.strictEqual(elements['remove-agent-confirm'].textContent, 'Yes');
+  assert.strictEqual(requests.length, 1);
+  ui.closeAgentRemovalModal(true);
+  await action;
+  assert.deepStrictEqual(requests[1], ['/api/agent/uninstall', 'POST', { id: online.id }]);
+}
+
 function testAgentRetirement() {
   const root = path.join(__dirname, '..');
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omnisight-agent-retire-'));
@@ -1923,6 +1994,35 @@ function testAgentRetirement() {
     const fs = require('fs');
     const yaml = require('js-yaml');
     const agents = require(${JSON.stringify(path.join(__dirname, '..', 'src', 'agents.js'))});
+    const source = fs.readFileSync('server.js', 'utf8');
+    const route = source.slice(source.indexOf("app.post('/api/agent/remove'"), source.indexOf("app.get('/api/logs'"));
+    let remove;
+    require('vm').runInNewContext(route, {
+      app: { post: (url, handler) => { remove = handler; } },
+      agents, sessionRole: req => req.role, auditEvent() {}, refreshAgentCacheAfterRemoval() {},
+      acknowledgePendingAgentRevision() {}, cache: {}, withRequestUiPreferences() {},
+    });
+    function removeStatus(id, role = 'admin') {
+      const res = { code: 200, status(code) { this.code = code; return this; }, json() {} };
+      remove({ body: { id }, role }, res);
+      return res.code;
+    }
+    const desktop = { id: 'win11-old', hostname: 'DESKTOP', platform: 'windows', role: 'windows' };
+    agents.handleReport(desktop);
+    assert.strictEqual(removeStatus(desktop.id), 409, 'a reconnected agent must survive stale confirmation');
+    agents.flushSaves();
+    agents.reload();
+    assert.strictEqual(removeStatus(desktop.id), 409, 'startup grace is not an offline state');
+    agents.findAgent(desktop.id)._connectingUntil = 0;
+    assert.strictEqual(removeStatus(desktop.id, 'operator'), 403);
+    assert.strictEqual(removeStatus(desktop.hostname), 404, 'hostnames cannot substitute for record IDs');
+    assert.strictEqual(removeStatus(desktop.id), 200);
+    agents.reload();
+    assert.strictEqual(agents.findAgent(desktop.id), null);
+    assert.strictEqual(removeStatus(desktop.id), 404);
+    agents.handleReport(desktop);
+    assert.strictEqual(agents.listAgents()[0].online, true, 'record removal must allow future reports');
+    assert.strictEqual(removeStatus(agents.addPendingInstall('linux').id), 200);
     const report = { id: 'retire-test', hostname: 'retire-test', platform: 'windows', role: 'windows', agentVersion: '1.4.1', interval: 15 };
     agents.handleReport(report);
     const stored = agents.findAgent('retire-test');
@@ -2101,6 +2201,7 @@ async function run() {
   testPlatformAvailability();
   testUiPreferenceScoping();
   testPendingAgentIsolation();
+  await testAgentRemovalActions();
   testAgentRetirement();
   testRequestDiagnostics();
   testTopologyProxmoxGuestRows();

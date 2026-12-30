@@ -510,6 +510,8 @@ Some cards expose actions (no extra setup beyond the access the connection alrea
 
 ### Databases
 
+MongoDB monitoring requires [MongoDB Server 4.4 or later](https://www.mongodb.com/docs/drivers/node/current/reference/upgrade/#server-release-compatibility-changes).
+
 The `pg`, `mysql2` and `mongodb` drivers are bundled (installed via `npm install` / image build). The monitoring account only needs read access — e.g. PostgreSQL `pg_monitor`, MySQL `PROCESS` + `SELECT` on `information_schema`, MongoDB `clusterMonitor`. If a metric (connections/size) isn't permitted it's simply omitted; up/down still works.
 
 ### Platform icons

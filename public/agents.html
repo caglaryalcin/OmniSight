@@ -40,6 +40,7 @@ h1{font-size:18px;font-weight:750;flex:1}
 .btn.danger:hover{border-color:var(--red);background:rgba(248,113,113,.14)}
 .btn:disabled{opacity:.55;cursor:not-allowed}
 .action-cell{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.action-cell .btn{padding:0 8px}
 .empty{padding:34px;color:var(--muted);text-align:center}
 .msg{margin-top:12px;color:var(--muted);font-size:13px;min-height:18px}
 .msg.ok{color:var(--green)}.msg.err{color:var(--red)}
@@ -100,7 +101,8 @@ h1{font-size:18px;font-weight:750;flex:1}
 .await-dot{width:9px;height:9px;border-radius:50%;background:var(--yellow)}
 @media(max-width:720px){.kind-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 html.embed header{display:none}
-@media(max-width:900px){.row{grid-template-columns:10px minmax(140px,1fr) 84px minmax(170px,auto)}.row .hide-sm,.hdr .hide-sm{display:none}}
+@media(max-width:1050px){.row{grid-template-columns:10px minmax(0,1fr) 84px 110px 210px}.row .hide-sm{display:none}}
+@media(max-width:680px){main{padding:0 12px}.top{flex-wrap:wrap}.row{grid-template-columns:10px minmax(0,1fr) auto auto;gap:10px}.hdr>div:last-child{display:none}.action-cell{grid-column:2/-1}}
 </style>
 <script>if(window.self!==window.top)document.documentElement.classList.add('embed');</script>
 </head>
@@ -161,19 +163,19 @@ html.embed header{display:none}
     </div>
   </div>
 </div>
-<div class="modal" id="uninstall-agent-modal" onclick="if(event.target===this)closeUninstallAgentModal(false)">
+<div class="modal" id="remove-agent-modal" role="dialog" aria-modal="true" aria-labelledby="remove-agent-title" onclick="if(event.target===this)closeAgentRemovalModal(false)">
   <div class="modal-box confirm-box">
     <div class="modal-hdr">
-      <span class="modal-title" id="uninstall-agent-title">Uninstall agent</span>
-      <button class="modal-x" type="button" onclick="closeUninstallAgentModal(false)">x</button>
+      <span class="modal-title" id="remove-agent-title"></span>
+      <button class="modal-x" type="button" aria-label="Close" onclick="closeAgentRemovalModal(false)">x</button>
     </div>
     <div class="modal-body">
-      <div class="confirm-copy" id="uninstall-agent-message">Are you sure you want to uninstall the OmniSight agent?</div>
-      <div class="confirm-target" id="uninstall-agent-target"></div>
-      <div class="confirm-note" id="uninstall-agent-note">This removes the agent service, files and configuration. The cleanup runs non-interactively on the system even if the dashboard connection closes.</div>
+      <div class="confirm-copy" id="remove-agent-message"></div>
+      <div class="confirm-target" id="remove-agent-target"></div>
+      <div class="confirm-note" id="remove-agent-note"></div>
       <div class="confirm-actions">
-        <button class="btn" type="button" id="uninstall-agent-cancel" onclick="closeUninstallAgentModal(false)">Cancel</button>
-        <button class="btn danger" type="button" id="uninstall-agent-confirm" onclick="closeUninstallAgentModal(true)">Yes</button>
+        <button class="btn" type="button" id="remove-agent-cancel" onclick="closeAgentRemovalModal(false)">Cancel</button>
+        <button class="btn danger" type="button" id="remove-agent-confirm" onclick="closeAgentRemovalModal(true)"></button>
       </div>
     </div>
   </div>
@@ -254,26 +256,33 @@ function copyText(text, btn){
 }
 const REMOTE_UNINSTALL_VERSION = '1.3.3';
 const LATEST_AGENT_VERSION = '1.4.4';
-let uninstallAgentModalResolver = null;
-function showUninstallAgentModal(name){
+let agentRemovalResolver = null;
+function showAgentRemovalModal(name, recordOnly){
   return new Promise(resolve => {
-    uninstallAgentModalResolver = resolve;
-    document.getElementById('uninstall-agent-title').textContent = t('Uninstall agent');
-    document.getElementById('uninstall-agent-message').textContent = t('Are you sure you want to uninstall the OmniSight agent?');
-    document.getElementById('uninstall-agent-target').textContent = name || '';
-    document.getElementById('uninstall-agent-note').textContent = t('This removes the agent service, files and configuration. The cleanup runs non-interactively on the system even if the dashboard connection closes.');
-    document.getElementById('uninstall-agent-cancel').textContent = t('Cancel');
-    document.getElementById('uninstall-agent-confirm').textContent = t('Yes');
-    document.getElementById('uninstall-agent-modal').classList.add('open');
-    setTimeout(() => document.getElementById('uninstall-agent-confirm')?.focus(), 0);
+    agentRemovalResolver = resolve;
+    document.getElementById('remove-agent-title').textContent = recordOnly ? t('Delete record') : t('Uninstall agent');
+    document.getElementById('remove-agent-message').textContent = recordOnly
+      ? t('Delete this offline agent’s record from the dashboard?')
+      : t('Are you sure you want to uninstall the OmniSight agent?');
+    document.getElementById('remove-agent-target').textContent = name;
+    document.getElementById('remove-agent-note').textContent = recordOnly
+      ? t('No uninstall command will be sent. If the agent reports again, it will reappear here.')
+      : t('This removes the agent service, files and configuration. The cleanup runs non-interactively on the system even if the dashboard connection closes.');
+    document.getElementById('remove-agent-cancel').textContent = t('Cancel');
+    document.getElementById('remove-agent-confirm').textContent = recordOnly ? t('Delete record') : t('Yes');
+    document.getElementById('remove-agent-modal').classList.add('open');
+    document.getElementById('remove-agent-cancel').focus();
   });
 }
-function closeUninstallAgentModal(ok){
-  document.getElementById('uninstall-agent-modal')?.classList.remove('open');
-  const resolve = uninstallAgentModalResolver;
-  uninstallAgentModalResolver = null;
+function closeAgentRemovalModal(ok){
+  document.getElementById('remove-agent-modal').classList.remove('open');
+  const resolve = agentRemovalResolver;
+  agentRemovalResolver = null;
   if(resolve) resolve(!!ok);
 }
+document.addEventListener('keydown', event => {
+  if(event.key === 'Escape' && agentRemovalResolver) closeAgentRemovalModal(false);
+});
 const ADD_AGENT_META = {
   linux: { title: 'Add Linux Agent', desc: 'Works on any systemd Linux: bare-metal/VM servers, NAS and other Linux devices. The agent pushes metrics + services; no inbound access to the server is needed.' },
   windows: { title: 'Add Windows Agent', desc: 'Run the PowerShell command in an elevated PowerShell window. It installs a real Windows service that pushes CPU, RAM, disk, network and service status with no inbound access.' },
@@ -582,7 +591,7 @@ function renderAgentNotice(rows){
     </div>
     <button class="btn" onclick="showAgentRepair(${jsArg(first.id)},this)">${esc(t('Show commands'))}</button>`;
 }
-function agentRowHtml(a, latest){
+function agentRowHtml(a, latest, canDeleteRecords){
   const ver = a.agentVersion || 'unknown';
   const outdated = ver === 'unknown' || cmpVer(ver, latest) < 0;
   const newer = ver !== 'unknown' && cmpVer(ver, latest) > 0;
@@ -591,23 +600,22 @@ function agentRowHtml(a, latest){
   const primaryAction = a.connecting
     ? `<button class="btn" disabled>${t('Waiting')}</button>`
     : !a.online
-    ? `<button class="btn" onclick="showAgentRepair(${jsArg(a.id)},this)">${t('Check / repair')}</button>`
+    ? `<button class="btn" title="${esc(t('Run on affected host'))}" onclick="showAgentRepair(${jsArg(a.id)},this)">${t('Check / repair')}</button>`
     : outdated
     ? `<button class="btn primary" onclick="updateAgent(${jsArg(a.id)},this)">${t('Update')}</button>`
     : `<button class="btn" disabled>${t('Current')}</button>`;
   const actionHint = a.connecting
     ? `<div class="action-hint">${esc(t('Waiting for report'))}</div>`
-    : !a.online
-    ? `<div class="action-hint">${esc(t('Run on affected host'))}</div>`
     : '';
-  const canUninstall = a.online && ver !== 'unknown' && cmpVer(ver, REMOTE_UNINSTALL_VERSION) >= 0;
-  const uninstallTitle = !a.online
-    ? t('The agent must be online before it can be uninstalled.')
-    : !canUninstall
-    ? t(`Update the agent to v${REMOTE_UNINSTALL_VERSION} or later before using remote uninstall.`)
-    : t('Uninstall');
-  const uninstallAction = `<button class="btn danger" ${canUninstall ? `onclick="uninstallAgent(${jsArg(a.id)},${jsArg(a.name || a.id)},this)"` : 'disabled'} title="${esc(uninstallTitle)}">${t('Uninstall')}</button>`;
-  const action = primaryAction + uninstallAction + actionHint;
+  let removalAction = '';
+  if(a.online === false && !a.connecting && canDeleteRecords){
+    removalAction = `<button class="btn danger" onclick="removeAgent(${jsArg(a.id)},${jsArg(a.name || a.id)},this,'record')">${t('Delete record')}</button>`;
+  }else if(a.online){
+    const canUninstall = ver !== 'unknown' && cmpVer(ver, REMOTE_UNINSTALL_VERSION) >= 0;
+    const title = canUninstall ? t('Uninstall') : t(`Update the agent to v${REMOTE_UNINSTALL_VERSION} or later before using remote uninstall.`);
+    removalAction = `<button class="btn danger" ${canUninstall ? `onclick="removeAgent(${jsArg(a.id)},${jsArg(a.name || a.id)},this,'uninstall')"` : 'disabled'} title="${esc(title)}">${t('Uninstall')}</button>`;
+  }
+  const action = primaryAction + removalAction + actionHint;
   return `<div class="row" data-agent-id="${safeId}">
     <div class="dot ${a.online?'ok':a.connecting?'connecting':'bad'}"></div>
     <div class="cell"><div class="name">${esc(a.name||a.id)}</div><div class="meta">${esc(a.id)}${a.ip?' · '+esc(a.ip):''}</div></div>
@@ -622,6 +630,7 @@ function agentRenderSignature(data){
   const rows = data.agents || [];
   return JSON.stringify({
     latestVersion: data.latestVersion || '',
+    canDeleteRecords: data.canDeleteRecords,
     lang: currentLang(),
     agents: rows.map(a => [
       a.id, a.name, a.ip, a.os, a.kernel, a.platform, a.role,
@@ -656,7 +665,7 @@ function renderAgents(data){
     return;
   }
   agentsSignature = signature;
-  card.innerHTML = header + rows.map(a => agentRowHtml(a, latest)).join('');
+  card.innerHTML = header + rows.map(a => agentRowHtml(a, latest, data.canDeleteRecords)).join('');
   applyLanguage();
 }
 let agentsLoading = false;
@@ -759,19 +768,22 @@ async function updateAgent(id, btn){
     setTimeout(loadAgents, 2500);
   }catch(e){ msg.textContent = e.message; msg.className = 'msg err'; btn.disabled = false; btn.textContent = old; }
 }
-async function uninstallAgent(id, name, btn){
-  const confirmed = await showUninstallAgentModal(name || id);
-  if(!confirmed) return;
+async function removeAgent(id, name, btn, action){
+  const recordOnly = action === 'record';
+  const target = name && name !== id ? `${name} · ${id}` : id;
+  const confirmed = await showAgentRemovalModal(target, recordOnly);
+  if(!confirmed){ btn.focus(); return; }
   const msg = document.getElementById('msg');
   clearMsg(true);
   const old = btn.textContent;
   btn.disabled = true;
-  btn.textContent = t('Uninstalling...');
+  btn.textContent = recordOnly ? t('Deleting...') : t('Uninstalling...');
   try{
-    const r = await fetch('/api/agent/uninstall', { method:'POST', headers:{ 'Content-Type':'application/json', ...authHeaders() }, body:JSON.stringify({ id }) });
+    const endpoint = recordOnly ? '/api/agent/remove' : '/api/agent/uninstall';
+    const r = await fetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json', ...authHeaders() }, body:JSON.stringify({ id }) });
     handleUnauth(r);
-    const d = await readJson(r).catch(e => ({ error:e.message }));
-    if(!r.ok) throw new Error(d.error || r.statusText);
+    const d = await readJson(r);
+    if(!r.ok || !d.ok) throw new Error(d.error || (recordOnly ? t('Could not delete the agent record.') : r.statusText));
     const cached = readAgentsCache();
     if(cached?.agents){
       cached.agents = cached.agents.filter(agent => agent.id !== id);
@@ -782,7 +794,7 @@ async function uninstallAgent(id, name, btn){
     agentsLastLoadedAt = 0;
     await loadAgents({ force:true });
     msgHoldUntil = Date.now() + 10000;
-    msg.textContent = t('Agent uninstall scheduled');
+    msg.textContent = recordOnly ? t('Agent record removed') : t('Agent uninstall scheduled');
     msg.className = 'msg ok';
   }catch(e){
     msg.textContent = t(e.message);

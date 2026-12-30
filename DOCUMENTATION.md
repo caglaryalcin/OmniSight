@@ -570,7 +570,7 @@ Supported databases:
 - PostgreSQL.
 - MySQL.
 - MariaDB.
-- MongoDB.
+- MongoDB Server 4.4 or later.
 
 Collected data:
 
@@ -636,6 +636,10 @@ When the UI starts an action such as service restart, Docker logs, Docker prune,
 3. The command runs locally on the target host.
 4. The agent sends stdout/stderr back to `/api/agent/result`.
 5. The UI displays the result.
+
+### Delete an Offline Agent Record
+
+If you reformatted a computer or retired a host, sign in as an admin and open **Agents**. Select **Delete record** next to the offline agent and confirm. This removes the dashboard record without sending a remote uninstall command. If the agent reports again, it reappears on the dashboard.
 
 ### Agent Roles
 
@@ -947,6 +951,7 @@ This reduces the need for Ctrl+F5 after updates.
 | `POST /api/agent/report` | Agent report ingest |
 | `GET /api/agent/commands` | Agent long-poll commands |
 | `POST /api/agent/result` | Agent command result |
+| `POST /api/agent/remove` | Delete an offline agent record or cancel a pending installation (admin only) |
 | `POST /api/webhook/event` | External event ingest |
 | `GET /api/public/status` | Public status data |
 | `GET /api/about` | Version and author information |

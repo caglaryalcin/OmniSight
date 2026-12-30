@@ -896,14 +896,14 @@ function handleResult(r) {
 
 function removeAgent(id) {
   if (removePendingInstall(id)) return true;
-  const a = findAgent(id);
+  const a = agents.get(id);
   if (!a) return false;
   agents.delete(a.id);
   history.delete(a.id);
   pending.delete(a.id);
   pollWaiters.delete(a.id);
   bumpStateVersion();
-  saveAgents();
+  flushSaves();
   return true;
 }
 
@@ -911,9 +911,7 @@ function retireAgent(id) {
   const a = findAgent(id);
   if (!a) return false;
   retiringAgents.set(a.id, Date.now() + UNINSTALL_REPORT_SUPPRESSION_MS);
-  const ok = removeAgent(a.id);
-  if (ok) flushSaves();
-  return ok;
+  return removeAgent(a.id);
 }
 
 module.exports = { handleReport, getAllAgentData, getWindowsData, getDockerData, getProxmoxData, hasPve, hasDocker, hasLinux, hasWindows, queueCommand, takeCommands, waitForCommands, handleResult, removeAgent, retireAgent, findAgent, listAgents, reportStatus, commandLines, addPendingInstall, listPendingInstalls, setSaveDelay, flushSaves, reload, revision };
